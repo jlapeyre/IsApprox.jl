@@ -53,3 +53,28 @@ end
     # Arrays of arrays are compared element-wise
     @test iszero([[0.0, 1e-9], [0.0]], Approx(atol = 1e-8))
 end
+
+@testset "Approx is norm-based for complex issymmetric and wrapped matrices" begin
+    # One element pair differs by 1e-9; relative to the norm (~1e6) that is tiny.
+    R = [1e6 1e-9; 0 1.0]
+    C = ComplexF64.(R)
+    @test issymmetric(R, Approx())
+    @test issymmetric(C, Approx())
+    @test ishermitian(C, Approx())
+    @test !issymmetric(C, EachApprox())
+    @test !issymmetric(C, Equal())
+
+    S = Symmetric(ComplexF64[1e6 1e-9im; 1e-9im 1.0])
+    @test ishermitian(S, Approx())
+    @test !ishermitian(S, EachApprox())
+    @test !ishermitian(Symmetric(ComplexF64[1 1im; 1im 1]), Approx())
+
+    H = Hermitian(ComplexF64[1e6 1e-9im; -1e-9im 1.0])
+    @test issymmetric(H, Approx())
+    @test !issymmetric(H, EachApprox())
+    @test !issymmetric(Hermitian(ComplexF64[1 1im; -1im 1]), Approx())
+
+    @test issymmetric(Symmetric(rand(3, 3)), Approx())
+    @test issymmetric(Symmetric(rand(ComplexF64, 3, 3)), Approx())
+    @test issymmetric(Hermitian(rand(3, 3)), Approx())
+end

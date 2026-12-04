@@ -119,10 +119,14 @@ ishermitian(A::Hermitian, ::Approx) = true
 ishermitian(A::Symmetric{<:Real}, ::AbstractApprox) = true
 ishermitian(A::Symmetric{<:Real}, ::Approx) = true
 ishermitian(A::Symmetric{<:Complex}, approx_test::AbstractApprox) = isreal(A, approx_test)
-ishermitian(A::Symmetric{<:Complex}, approx_test::Approx) = isreal(A, approx_test)
+# Approx compares in norm, like the generic AbstractMatrix method
+ishermitian(A::Symmetric{<:Complex}, approx_test::Approx) = isapprox(A, adjoint(A), approx_test)
 issymmetric(A::Hermitian{<:Real}, ::AbstractApprox) = true
+issymmetric(A::Hermitian{<:Real}, ::Approx) = true
 issymmetric(A::Hermitian{<:Complex}, approx_test::AbstractApprox) = isreal(A, approx_test)
+issymmetric(A::Hermitian{<:Complex}, approx_test::Approx) = isapprox(A, transpose(A), approx_test)
 issymmetric(A::Symmetric, ::AbstractApprox) = true
+issymmetric(A::Symmetric, ::Approx) = true
 
 """
     issymmetric(A::AbstractMatrix, approx::AbstractApprox)
@@ -135,6 +139,10 @@ Non-square arrays return false.
 """
 issymmetric(A::AbstractMatrix{<:Real}, approx_test::AbstractApprox) =
     ishermitian(A, approx_test)
+issymmetric(A::AbstractMatrix{<:Real}, approx_test::Approx) = ishermitian(A, approx_test)
+
+# This method uses the isapprox interface, which compares using the Frobenius norm.
+issymmetric(A::AbstractMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, transpose(A), approx_test)
 
 # Copied from LinearAlgebra. Why does the iteration over i differ slightly from ishermitian ?
 function issymmetric(A::AbstractMatrix, approx_test::AbstractApprox)
