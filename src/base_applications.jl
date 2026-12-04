@@ -261,16 +261,18 @@ _require_one_based_indexing(A...) = !Base.has_offset_axes(A...) || throw(Argumen
 """
     istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
 
-Return true if A is upper triangular with offset k under approx.
-Elements with i > j + k must be (approximately) zero.
-Larger k relaxes the condition (allows more subdiagonals), negative k tightens it.
+Return true if A is upper triangular starting from the `k`th superdiagonal under approx,
+with the same convention as `LinearAlgebra.istriu(A, k)`.
+Elements with `j - i < k` must be (approximately) zero.
+Negative `k` allows `-k` subdiagonals; positive `k` also requires the main diagonal and
+`k - 1` superdiagonals to vanish.
 Offset arrays are not supported.
 """
 function istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     _require_one_based_indexing(A)
     m, n = size(A)
     @inbounds for j in 1:n
-        i0 = max(1, j + k + 1)  # without max, A[i0, j] is read out of bounds under @inbounds
+        i0 = max(1, j - k + 1)  # first row with j - i < k; max keeps the index in bounds
         i0 <= m || continue
         for i in i0:m
             iszero(A[i, j], approx) || return false
@@ -284,9 +286,11 @@ istriu(::Number, ::AbstractApprox) = true
 """
     istril(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
 
-Return true if A is lower triangular with offset k under approx.
-Elements with j > i + k must be (approximately) zero.
-Larger k relaxes the condition (allows more superdiagonals), negative k tightens it.
+Return true if A is lower triangular starting from the `k`th superdiagonal under approx,
+with the same convention as `LinearAlgebra.istril(A, k)`.
+Elements with `j - i > k` must be (approximately) zero.
+Positive `k` allows `k` superdiagonals; negative `k` also requires the main diagonal and
+`-k - 1` subdiagonals to vanish.
 Offset arrays are not supported.
 """
 function istril(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
@@ -304,8 +308,10 @@ istril(::Number, ::AbstractApprox) = true
 """
     isbanded(A::AbstractMatrix, kl::Integer, ku::Integer, approx::AbstractApprox)
 
-Return true if A is banded with lower bandwidth kl and upper bandwidth ku under approx.
-That is, A[i, j] ≈ 0 when i - j > kl or j - i > ku.
+Return true if the nonzero elements of A lie between the `kl`th and the `ku`th superdiagonals,
+under approx, with the same convention as `LinearAlgebra.isbanded(A, kl, ku)`.
+That is, A[i, j] ≈ 0 when j - i < kl or j - i > ku. For example, `isbanded(A, -1, 1, approx)`
+tests for a tridiagonal matrix.
 """
 isbanded(A::AbstractMatrix, kl::Integer, ku::Integer, approx::AbstractApprox) =
     istriu(A, kl, approx) && istril(A, ku, approx)
