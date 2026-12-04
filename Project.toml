@@ -1,6 +1,6 @@
 name = "IsApprox"
 uuid = "28f27b66-4bd8-47e7-9110-e2746eb8bed7"
-version = "2.0.1"
+version = "2.0.2"
 authors = ["John Lapeyre <jlapeyre@users.noreply.github.com>"]
 
 [workspace]
