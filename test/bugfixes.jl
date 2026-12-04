@@ -28,3 +28,14 @@ end
     @test !isone(T, Approx())
     @test isone(transpose([1.0 0.0; 0.0 1.0]), Approx())
 end
+
+@testset "isinteger of non-finite values is false" begin
+    for a in (Equal(), Approx(), EachApprox(), UpToPhase())
+        for x in (Inf, -Inf, NaN, Inf32, BigFloat(Inf))
+            @test !isinteger(x, a)
+        end
+        @test !isinteger(complex(Inf, 0.0), a)
+        @test !isinteger(1 // 0, a)
+        @test isinteger(3.0, a)
+    end
+end
