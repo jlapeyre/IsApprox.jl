@@ -39,3 +39,17 @@ end
         @test isinteger(3.0, a)
     end
 end
+
+@testset "iszero with Approx is norm-based for all numeric arrays" begin
+    # Each element is within atol, but the norm is not.
+    a = Approx(atol = 1e-6)
+    @test !iszero([8e-7, 8e-7], a)
+    @test !iszero([8e-7 8e-7], a)
+    @test !iszero(view([8e-7, 8e-7, 1.0], 1:2), a)
+    @test iszero([8e-7, 8e-7], EachApprox(atol = 1e-6))
+    @test iszero([1e-7, 1e-7], a)
+    @test iszero(zeros(3), Approx())
+    @test !iszero([1e-7, 0.0], Approx())
+    # Arrays of arrays are compared element-wise
+    @test iszero([[0.0, 1e-9], [0.0]], Approx(atol = 1e-8))
+end

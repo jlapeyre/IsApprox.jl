@@ -39,13 +39,15 @@ function iszero(x::AbstractArray, approx::AbstractApprox)
     return true
 end
 # iszero(x::AbstractArray, approx_test::AbstractApprox) = all(iszero(approx_test), x)
+# `Approx` compares in norm, as `isapprox` does for arrays. Arrays of arrays fall back to
+# the element-wise method above, because `zero` is not defined for them.
+iszero(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(x, zero(x), approx_test)
 
 isone(x::BigInt, ::Equal) = Base.isone(x)
 iszero(x::BigInt, ::Equal) = Base.iszero(x)
 
 isone(A::AbstractMatrix, approx_test::AbstractApprox) = _issquare(A) && isapprox(A, one(A), approx_test)
 isone(A::StridedMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, one(A), approx_test)
-iszero(A::StridedMatrix, approx_test::Approx) = isapprox(A, zero(A), approx_test)
 
 # dense.jl
 const ISONE_CUTOFF = 2^21 # 2M
