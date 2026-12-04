@@ -78,3 +78,13 @@ end
     @test issymmetric(Symmetric(rand(ComplexF64, 3, 3)), Approx())
     @test issymmetric(Hermitian(rand(3, 3)), Approx())
 end
+
+@testset "istriu with large negative k stays in bounds" begin
+    # Under the current convention, istriu(A, k, approx) requires A[i, j] ≈ 0 for i > j + k.
+    # For k <= -size(A, 1) every element is constrained. Indices below 1 used to be read.
+    @test !IsApprox.istriu(ones(2, 2), -5, Equal())
+    @test IsApprox.istriu(zeros(2, 2), -5, Equal())
+    A = [0.0 0.0; 0.0 1.0]
+    @test !IsApprox.istriu(A, -3, Equal())
+    @test IsApprox.istriu(A, 0, Equal())
+end

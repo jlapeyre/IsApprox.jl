@@ -270,7 +270,7 @@ function istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     _require_one_based_indexing(A)
     m, n = size(A)
     @inbounds for j in 1:n
-        i0 = j + k + 1
+        i0 = max(1, j + k + 1)  # without max, A[i0, j] is read out of bounds under @inbounds
         i0 <= m || continue
         for i in i0:m
             iszero(A[i, j], approx) || return false
