@@ -20,7 +20,7 @@ position.
 Previously, `Base.isapprox` was extended by taking an `AbstractApprox` in the first position.
 All other predicate functions were duplicated or new in this package and could conflict with
 names in `Base` and `LinearAlgebra`. With the new API, `using IsApprox` causes no conflicts
-or piracy and does not interfere with any exsisting code using predicates, `isapprox`,
+or piracy and does not interfere with any existing code using predicates, `isapprox`,
 `issymmetric`, `ishermitian`, etc.
 
 Design requirements of `IsApprox` are:
@@ -36,12 +36,10 @@ predicate functions, such as `isone`.
 ## Examples
 
 
-The Jupyter notebook is out of date.
+See this [Jupyter notebook](https://github.com/jlapeyre/IsApprox.jl/blob/main/Notebooks/IsApprox.ipynb)
+for examples. Note that the notebook predates the v2 API and is out of date.
 
-See this [Jupyter notebook](https://github.com/jlapeyre/IsApprox.jl/blob/master/Notebooks/IsApprox.ipynb)
-for examples.
-
-See also the [test suite](https://github.com/jlapeyre/IsApprox.jl/blob/master/test/runtests.jl).
+See also the [test suite](https://github.com/jlapeyre/IsApprox.jl/blob/main/test/runtests.jl).
 
 ## Motivation
 
@@ -79,7 +77,8 @@ Four subtypes of `AbstractApprox` are included, `Equal`, `Approx`, `EachApprox`,
 
 `IsApprox` implements the interface at least partially for each of: `isone`, `iszero`, `ishermitian`, `issymmetric`,
 `isreal`, `isinteger`, `istriu`, `istril`, `isbanded`, `isdiag`, `isposdef`,
-`ispossemidef`, `isunitary`, `isinvolution`, `isnormalized`, `isprobdist`.
+`ispossemidef`, `isunitary`, `isinvolution`, `isidempotent`, `isnormal`, `commutes`,
+`anticommutes`, `isnormalized`, `isprobdist`.
 
 Consider `ishermitian`.
 
@@ -110,8 +109,8 @@ position and (may) forward this argument to `isapprox`.
 
 ## Style
 
-This package will probably try to follow the [Blue Style Guide](https://github.com/invenia/BlueStyle).
-An important rule is broken immediately: predicates are written `isprop` rather than `is_prop`.
+Source code is formatted with [Runic](https://github.com/fredrikekre/Runic.jl) (`just fmt`).
+Naming departs from common style guides such as [Blue](https://github.com/invenia/BlueStyle): predicates are written `isprop` rather than `is_prop`.
 And `ispropmod1mod2` rather than `is_prop_mod1_mod2`. The main reason is that some of these
 functions exist by the same name in `Base`. And some are very closely related.
 
