@@ -366,7 +366,7 @@ end
     @test ! ishermitian(m_herm_noisy, Approx(atol=1e-16))
 
     @test ! ishermitian(rand(2, 3), EachApprox())
-    @test_throws DimensionMismatch ishermitian(rand(2, 3), Approx())
+    @test ! ishermitian(rand(2, 3), Approx())  # previously threw DimensionMismatch
     @test ! issymmetric(rand(2, 3), EachApprox())
 
     for uplo in (:U, :L)

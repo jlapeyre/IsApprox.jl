@@ -43,7 +43,8 @@ end
 isone(x::BigInt, ::Equal) = Base.isone(x)
 iszero(x::BigInt, ::Equal) = Base.iszero(x)
 
-isone(A::StridedMatrix, approx_test::Approx) = isapprox(A, one(A), approx_test)
+isone(A::AbstractMatrix, approx_test::AbstractApprox) = _issquare(A) && isapprox(A, one(A), approx_test)
+isone(A::StridedMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, one(A), approx_test)
 iszero(A::StridedMatrix, approx_test::Approx) = isapprox(A, zero(A), approx_test)
 
 # dense.jl
@@ -108,7 +109,7 @@ function ishermitian(A::AbstractMatrix, approx_test::AbstractApprox)
 end
 
 # This method uses the isapprox interface, which compares using the Frobenius norm.
-ishermitian(A::AbstractMatrix, approx_test::Approx) = isapprox(A, adjoint(A), approx_test)
+ishermitian(A::AbstractMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, adjoint(A), approx_test)
 
 ishermitian(x::Number, approx_test::AbstractApprox) = isapprox(x, conj(x), approx_test)
 ishermitian(A::Hermitian, ::AbstractApprox) = true

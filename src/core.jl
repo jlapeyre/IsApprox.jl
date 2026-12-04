@@ -57,6 +57,9 @@ Return `true` if `x == y`.
 """
 Base.isapprox(x, y, ::Equal) = (x == y)
 
+# Square in the sense of `LinearAlgebra.checksquare`, but returning a `Bool`.
+_issquare(A::AbstractMatrix) = axes(A, 1) == axes(A, 2)
+
 """
     isapprox(x, y, a::Union{EachApprox, Approx})
 
