@@ -65,6 +65,7 @@ using OffsetArrays
 end
 
 include("edge_cases.jl")
+include("bugfixes.jl")
 
 @testset "isreal(Hermitian) checks diagonal" begin
     using LinearAlgebra: Hermitian, I

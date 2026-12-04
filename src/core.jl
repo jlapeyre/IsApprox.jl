@@ -71,11 +71,8 @@ Base.isapprox(x, y, a::Union{EachApprox, Approx}) = isapprox(x, y; a.kw...)
 Compute element-wise approximate equality.
 """
 function Base.isapprox(A::AbstractArray, B::AbstractArray, approx::EachApprox)
-    n1 = length(A)
-    n2 = length(B)
-    if n1 != n2
-        return false
-    end
+    # Like `==`, arrays of different shapes are never equal.
+    axes(A) == axes(B) || return false
     for (x, y) in zip(A, B)
         if ! isapprox(x, y, approx)
             return false
@@ -110,11 +107,7 @@ function Base.isapprox(x::Number, y::Number, a::UpToPhase)
 end
 
 function Base.isapprox(A::AbstractArray, B::AbstractArray, _app::UpToPhase)
-    n1 = length(A)
-    n2 = length(B)
-    if n1 != n2
-        return false
-    end
+    axes(A) == axes(B) || return false
     app = Approx(; _app.kw...)
     seen_non_zero_flag = false
     z = zero(eltype(A)) # TODO use promotion
