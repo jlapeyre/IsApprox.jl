@@ -1,8 +1,10 @@
-using IsApprox: IsApprox, Equal, Approx, EachApprox, UpToPhase, isinvolution, isprobdist
+using IsApprox: IsApprox, Equal, Approx, UpToPhase, isinvolution, isprobdist
 using IsApprox: isnormalized, ispossemidef, isidempotent, commutes, anticommutes, isunitary, isposdef, isdiag, ishermitian, issymmetric
 
 using Dictionaries: Dictionary
 using Test
+
+maxnorm(x) = maximum(abs, x)
 import LinearAlgebra
 using LinearAlgebra: Hermitian, Symmetric
 
@@ -16,7 +18,7 @@ using OffsetArrays
 
 @testset "Edge cases" begin
     Q = Matrix(LinearAlgebra.qr(randn(5, 3)).Q[:, 1:3])
-    @test !isunitary(Q, EachApprox())  # should be false unless definition allows isometries
+    @test !isunitary(Q, Approx())  # should be false unless definition allows isometries
 
     A = OffsetArray(zeros(3, 3), 0:2, 0:2)
     @test_throws ArgumentError IsApprox.istriu(A, 0, Equal())
@@ -24,11 +26,11 @@ using OffsetArrays
     # Ensure methods work for SubArray views
     M = Matrix{Float64}(LinearAlgebra.I, 4, 4)
     V = @view M[:, :]
-    @test isunitary(V, EachApprox())
+    @test isunitary(V, Approx())
 
     # Test iszero(approx) returns a predicate usable with all/allows.
     A = fill(1e-11, 3, 3)
-    p = iszero(EachApprox(atol=1e-10))
+    p = iszero(Approx(atol=1e-10))
     @test all(p, A)
 
     @test !iszero(NaN, Equal())
@@ -59,7 +61,7 @@ using OffsetArrays
     S = spdiagm(0 => ones(5))
     @test isdiag(S, Equal())
 
-    @test isapprox(zeros(0), zeros(0), EachApprox())
+    @test isapprox(zeros(0), zeros(0), Approx())
 
     @test_throws MethodError isprobdist(["dog"], Approx())
 end
@@ -77,9 +79,10 @@ end
 
 @testset "isapprox" begin
     m = rand(2,2)
-    for atest = (EachApprox(), UpToPhase())
-        wrong_shape = rand(2, 3)
-        @test ! isapprox(m, wrong_shape, atest)
+    wrong_shape = rand(2, 3)
+    @test ! isapprox(m, wrong_shape, UpToPhase())
+    @test_throws DimensionMismatch isapprox(m, wrong_shape, Approx())  # as isapprox does
+    for atest = (Approx(), UpToPhase())
         @test isapprox(m, m, atest)
     end
     @test isapprox(0.0, 0.0, UpToPhase())
@@ -138,9 +141,9 @@ end
         @test isone(bigi, Approx())
         bigi_noise = bigi + 1e-14 * randn(600,600)
         @test isone(bigi_noise, Approx())
-        @test isone(bigi_noise, EachApprox(atol=1e-12))
+        @test isone(bigi_noise, Approx(atol=1e-12, norm=maxnorm))
         @test !isone(bigi_noise, Approx(atol=1e-15))
-        @test !isone(bigi_noise, EachApprox(atol=1e-15))
+        @test !isone(bigi_noise, Approx(atol=1e-15, norm=maxnorm))
     end
 
     m = [1. 0.; 1e-14 1.]
@@ -155,8 +158,8 @@ end
 
     @test iszero(m, Approx(atol=2e-10)) # in norm
     @test ! iszero(m, Approx(atol=1e-10))
-    @test iszero(m, EachApprox(atol=2e-10)) # element-wise
-    @test iszero(m, EachApprox(atol=1e-10))
+    @test iszero(m, Approx(atol=2e-10, norm=maxnorm)) # element-wise
+    @test iszero(m, Approx(atol=1e-10, norm=maxnorm))
     @test ! iszero(m) # exact
     @test ! iszero(m, Equal()) # exact
 end
@@ -176,7 +179,7 @@ end
     m_noisy = m + 1e-14 * randn(ComplexF64, 3, 3)
     @test !isreal(m_noisy)
 
-    for approx in (Approx, EachApprox)
+    for approx in (Approx,)
         @test isreal(m_noisy, approx())
         @test isreal(m_noisy, approx(atol=1e-8))
         @test !isreal(m_noisy, approx(atol=1e-16))
@@ -218,7 +221,7 @@ end
     @test ispossemidef(m)
     @test ! ispossemidef(m2)
     @test ispossemidef(m2, Approx(atol=1e-9))
-    @test ispossemidef(m2, EachApprox(atol=1e-9))
+    @test ispossemidef(m2, Approx(atol=1e-9))
     @test ispossemidef(0)
     @test ispossemidef(1)
     @test ! ispossemidef(-1)
@@ -271,11 +274,11 @@ end
     @test ! isunitary(merr)
     @test ! isunitary(merr, Equal())
     @test isunitary(merr, Approx())
-    @test isunitary(merr, EachApprox())
-    @test ! isunitary(merr, EachApprox(rtol=1e-20))
-    @test ! isunitary(merr, EachApprox(atol=1e-10))
-    @test isunitary(merr, EachApprox(atol=5e-10))
+    @test ! isunitary(merr, Approx(rtol=1e-20))
     @test ! isunitary(merr, Approx(atol=1e-10))
+    @test isunitary(merr, Approx(atol=5e-9))
+    @test ! isunitary(merr, Approx(atol=1e-10, norm=maxnorm))
+    @test isunitary(merr, Approx(atol=5e-10, norm=maxnorm))
 
     m1 = [1 0; 1 -1]
     _m1err = (rand(2, 2) .- 0.5) * 1e-10
@@ -285,7 +288,6 @@ end
     @test ! isunitary(m1)
     @test isinvolution(m1, Equal())
     @test ! isinvolution(m1err)
-    @test isinvolution(m1err, EachApprox(atol=1e-9))
     @test isinvolution(m1err, Approx(atol=1e-9))
     @test ! isunitary(m1err, Approx(atol=1e-9))
     @test ! isinvolution(m1err, Approx(atol=1e-12))
@@ -327,8 +329,6 @@ end
 @testset "Bad construction" begin
     @test_throws MethodError Approx(3)
     @test_throws MethodError Approx(1e-10)
-    @test_throws MethodError EachApprox(1e-10)
-    @test_throws MethodError EachApprox("dog")
     @test_throws MethodError UpToPhase(1e-10)
 end
 
@@ -367,9 +367,9 @@ end
     @test ishermitian(m_herm_noisy, Approx(atol=1e-8))
     @test ! ishermitian(m_herm_noisy, Approx(atol=1e-16))
 
-    @test ! ishermitian(rand(2, 3), EachApprox())
+    @test ! ishermitian(rand(2, 3), Approx())
     @test ! ishermitian(rand(2, 3), Approx())  # previously threw DimensionMismatch
-    @test ! issymmetric(rand(2, 3), EachApprox())
+    @test ! issymmetric(rand(2, 3), Approx())
 
     for uplo in (:U, :L)
         m_Herm = Hermitian(m, uplo)
@@ -398,18 +398,18 @@ end
 
     mc = rand(ComplexF64, 4,4)
     @test ishermitian(Hermitian(mc), Approx())
-    @test ishermitian(Hermitian(mc), EachApprox())
+    @test ishermitian(Hermitian(mc), Approx())
     @test issymmetric(Symmetric(mc), Approx())
-    @test issymmetric(Symmetric(mc), EachApprox())
+    @test issymmetric(Symmetric(mc), Approx())
     mr = rand(4,4)
     @test ishermitian(Hermitian(mr), Approx())
-    @test ishermitian(Hermitian(mr), EachApprox())
+    @test ishermitian(Hermitian(mr), Approx())
     @test issymmetric(Symmetric(mr), Approx())
-    @test issymmetric(Symmetric(mr), EachApprox())
+    @test issymmetric(Symmetric(mr), Approx())
     m_Symm = Symmetric(m)
     @test ishermitian(m_Symm)
     @test ishermitian(m_Symm, Approx())
-    @test ishermitian(m_Symm, EachApprox())
+    @test ishermitian(m_Symm, Approx())
 
     @test issymmetric(1.0, Approx())
 
@@ -420,7 +420,7 @@ end
     # This should be fixed somehow.
     wrong_shape = rand(ComplexF64, 2, 3)
     @test !issymmetric(wrong_shape, Approx())
-    @test !issymmetric(wrong_shape, EachApprox())
+    @test !issymmetric(wrong_shape, Approx())
 
     @test isreal(m_symm)
     @test isreal(m_symm, Approx())
@@ -438,7 +438,7 @@ end
         @test istri(1)
         @test istri(1, Equal())
         @test istri(1, Approx())
-        @test istri(1, EachApprox())
+        @test istri(1, Approx())
     end
 end
 
@@ -450,16 +450,16 @@ end
     # on the BLAS kernels of the CPU, so testing them with Equal is flaky.
     @test isnormal(ComplexF64[2 1im; -1im 3])
     @test isnormal(m * m', Approx())
-    @test isnormal(m * m', EachApprox())
+    @test isnormal(m * m', Approx())
     @test isidempotent([1 0; 0 0])
     @test !isidempotent(m)
 end
 
 @testset "commutes" begin
     @test commutes(1., 2., Approx())
-    @test commutes(1., 2., EachApprox())
+    @test commutes(1., 2., Approx())
     @test !anticommutes(1., 2., Approx())
-    @test !anticommutes(1., 2., EachApprox())
+    @test !anticommutes(1., 2., Approx())
     @test !anticommutes(1., 2., Equal())
     @test !anticommutes(1., 2.)
     X = [0. 1.; 1. 0.];

@@ -1,7 +1,7 @@
 module IsApprox
 
 using Dictionaries: Dictionaries
-export AbstractApprox, Equal, EachApprox, Approx, UpToPhase
+export AbstractApprox, Equal, Approx, UpToPhase
 export isposdef, ispossemidef, isunitary, isinvolution, isidempotent, isnormal, commutes, anticommutes
 export isnormalized, isprobdist
 # From LinearAlgebra

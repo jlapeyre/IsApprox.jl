@@ -2,7 +2,7 @@
     AbstractApprox
 
 Supertype of types specifying how equality or approximate equality should
-be computed. See `Equal`, `Approx`, `EachApprox`, and `UpToPhase`.
+be computed. See `Equal`, `Approx`, and `UpToPhase`.
 """
 abstract type AbstractApprox end
 
@@ -19,20 +19,6 @@ Approximate equality test that actually demands exact equality, `x == y`.
 """
 struct Equal <: AbstractApprox
 end
-
-"""
-    EachApprox(; kws...) <: AbstractApprox
-
-Demands that each pair of elements is approximately equal, according to
-`isapprox(x, y; kws...)`. For example, `EachApprox(atol=1e-9)`.
-"""
-struct EachApprox{T} <: AbstractApprox
-    kw::T
-    function EachApprox(kw::Pairs)
-        return new{typeof(kw)}(kw)
-    end
-end
-EachApprox(; kws...) = EachApprox(kws)
 
 """
     Approx(; kws...) <: AbstractApprox
@@ -83,36 +69,35 @@ Base.isapprox(x, y, ::Equal) = (x == y)
 _issquare(A::AbstractMatrix) = axes(A, 1) == axes(A, 2)
 
 """
-    isapprox(x, y, a::Union{EachApprox, Approx})
+    isapprox(x, y, a::Approx)
 
 Use the definition of approximate equality specified by `a` to determine
 if `x` is approximately `y`.
 """
-Base.isapprox(x, y, a::Union{EachApprox, Approx}) = isapprox(x, y; a.kw...)
+Base.isapprox(x, y, a::Approx) = _isapprox(x, y; a.kw...)
 
-## How `EachApprox` compares arrays
-##
-## `EachApprox` compares arrays element by element, so that a test can return as soon as one
-## pair of elements fails (an "early exit"). This is its purpose: when `A` is far from having a
-## property, the answer may come after looking at a few elements, and no temporary array is
-## allocated, unlike `Approx`, which computes e.g. `norm(A - B)`.
-##
-## The tolerance is the same for every pair, `max(atol, rtol * S)`, where `S` is the largest
-## absolute value of the (finite) elements of the arrays compared. Equivalently,
-## `isapprox(A, B, EachApprox(; kws...))` is `isapprox(A, B; norm = x -> maximum(abs, x), kws...)`:
-## `Approx` with the max-norm instead of the Frobenius norm.
-##
-## Before v3, each pair was compared with its own tolerance, `rtol * max(abs(x), abs(y))`.
-## That demands an exact zero whenever one element is zero, so a rounding error such as 5e-16,
-## compared with the 0 of an identity matrix, failed unless `atol` was given; for example
-## `isone(Q' * Q, EachApprox())` was false for an orthogonal `Q`.
-##
-## Finding `S` requires one pass over the elements before comparing them, so the early exit
-## saves the comparisons, but not reading the arrays. An alternative (not implemented) would
-## take the scale from a reference whose scale is known without a pass, e.g. `S = 1` when a
-## matrix is compared with the identity in `isone`, `isunitary` and `isinvolution`. That keeps
-## a true early exit in those cases, at the cost of a scale that depends on the predicate, and
-## still needs a pass where there is no such reference, e.g. `ishermitian` compares `A` with `A'`.
+# `isapprox(x, y; kws...)`, but with the keyword `norm` applied to `x - y` on every Julia version.
+# Julia 1.13's LinearAlgebra measures `x - y` with the default norm even when `norm` is given,
+# and uses `norm` only for `norm(x)` and `norm(y)`. For numbers, `norm` is dropped: it can only
+# be `abs`, and Julia before 1.6 does not accept it.
+_isapprox(x, y; kws...) = isapprox(x, y; kws...)
+_isapprox(x::Number, y::Number; norm = abs, kws...) = isapprox(x, y; kws...)
+function _isapprox(
+        x::AbstractArray, y::AbstractArray;
+        atol::Real = 0,
+        rtol::Real = Base.rtoldefault(
+            LinearAlgebra.promote_leaf_eltypes(x), LinearAlgebra.promote_leaf_eltypes(y), atol
+        ),
+        nans::Bool = false, norm::Function = LinearAlgebra.norm
+    )
+    norm === LinearAlgebra.norm && return isapprox(x, y; atol = atol, rtol = rtol, nans = nans)
+    d = norm(x - y)
+    if isfinite(d)
+        return iszero(rtol) ? d <= atol : d <= max(atol, rtol * max(norm(x), norm(y)))
+    end
+    # As `isapprox` does, fall back to comparing elements
+    return all(((a, b),) -> _isapprox(a, b; atol = atol, rtol = rtol, nans = nans), zip(x, y))
+end
 
 # The absolute tolerance `max(atol, rtol * scale)` that `isapprox(x, y; atol, rtol)` uses
 # when `scale` is `max(norm(x), norm(y))`, with the defaults of `isapprox`.
@@ -122,59 +107,9 @@ function _abstol(approx_test, scale, ::Type{T}) where {T}
     return max(atol, rtol * scale)
 end
 
-_floattype(A::AbstractArray...) = float(real(promote_type(map(eltype, A)...)))
-
-# Largest absolute value of the finite elements of the arrays, or zero
-function _maxabs_finite(A::AbstractArray...)
-    T = _floattype(A...)
-    s = zero(T)
-    for X in A, x in X
-        a = abs(x)
-        isfinite(a) && a > s && (s = a)
-    end
-    return s
-end
-
-# For element-wise loops: an `Approx` with the absolute tolerance that `approx_test`
-# implies for these arrays. Other approx types are returned unchanged.
-_scaled(approx_test::AbstractApprox, A...) = approx_test
-_scaled(approx_test::EachApprox, A::AbstractArray{<:Number}...) =
-    Approx(
-    atol = _abstol(approx_test, _maxabs_finite(A...), _floattype(A...)), rtol = 0,
-    nans = get(approx_test.kw, :nans, false)
-)
-
-"""
-    isapprox(A::AbstractArray, B::AbstractArray, a::EachApprox)
-
-Compare `A` and `B` element by element, with the same tolerance `max(atol, rtol * S)` for each
-pair, where `S` is the largest absolute value of the elements. Return `false` as soon as one
-pair differs by more.
-"""
-function Base.isapprox(A::AbstractArray{<:Number}, B::AbstractArray{<:Number}, approx::EachApprox)
-    axes(A) == axes(B) || return false
-    tol = _scaled(approx, A, B)
-    for (x, y) in zip(A, B)
-        isapprox(x, y, tol) || return false
-    end
-    return true
-end
-
-# Arrays whose elements are not numbers, e.g. arrays of arrays: compare each pair of elements
-function Base.isapprox(A::AbstractArray, B::AbstractArray, approx::EachApprox)
-    # Like `==`, arrays of different shapes are never equal.
-    axes(A) == axes(B) || return false
-    for (x, y) in zip(A, B)
-        if ! isapprox(x, y, approx)
-            return false
-        end
-    end
-    return true
-end
-
 
 # The phase `z` that minimizes `abs(x - z * y)` makes `abs(x - z * y) == abs(abs(x) - abs(y))`.
-Base.isapprox(x::Number, y::Number, a::UpToPhase) = isapprox(abs(x), abs(y); a.kw...)
+Base.isapprox(x::Number, y::Number, a::UpToPhase) = _isapprox(abs(x), abs(y); a.kw...)
 
 # The phase `z` that minimizes the Frobenius norm `norm(A - z * B)` is the phase of `dot(B, A)`:
 # `norm(A - z * B)^2 == norm(A)^2 + norm(B)^2 - 2 * real(conj(z) * dot(B, A))`. Non-finite terms
@@ -196,5 +131,5 @@ end
 function Base.isapprox(A::AbstractArray, B::AbstractArray, a::UpToPhase)
     axes(A) == axes(B) || return false
     isempty(A) && return true
-    return isapprox(A, _optimal_phase(A, B) .* B; a.kw...)
+    return _isapprox(A, _optimal_phase(A, B) .* B; a.kw...)
 end

@@ -12,10 +12,10 @@ using IsApprox: isnormal, isdiag, isunitary, ishermitian, issymmetric, isposdef
 
     @testset "triangular and banded k offsets" begin
         A = [1 0 0; 1e-12 1 0; 0 1e-12 1];
-        @test IsApprox.istriu(A, 0, EachApprox(atol=1e-9));
+        @test IsApprox.istriu(A, 0, Approx(atol=1e-9));
         @test IsApprox.istriu(A, -1, Equal());   # one subdiagonal allowed, as in LinearAlgebra
         @test !IsApprox.istriu(A, 0, Equal());
-        @test IsApprox.isbanded(A, -1, 0, EachApprox(atol=1e-9));  # lower bidiagonal
+        @test IsApprox.isbanded(A, -1, 0, Approx(atol=1e-9));  # lower bidiagonal
         @test !IsApprox.isbanded(A, 0, 0, Equal());  # nonzero subdiagonal
     end
 
@@ -41,27 +41,27 @@ using IsApprox: isnormal, isdiag, isunitary, ishermitian, issymmetric, isposdef
 
     @testset "isdiag for Hermitian uplo paths" begin
         M = [1 0 0; 0 2 1e-12im; 0 -1e-12im 3];
-        @test isdiag(Hermitian(M, :U), EachApprox(atol=1e-9));
-        @test isdiag(Hermitian(M, :L), EachApprox(atol=1e-9));
+        @test isdiag(Hermitian(M, :U), Approx(atol=1e-9));
+        @test isdiag(Hermitian(M, :L), Approx(atol=1e-9));
     end
 
     @testset "isunitary column dot checks" begin
         M = Matrix{Float64}(I, 3, 3);
         M[1, 2] = 1e-10;
-        @test isunitary(M, EachApprox(atol=1e-9));
+        @test isunitary(M, Approx(atol=1e-9));
         @test !isunitary(M, Equal());
     end
 
     @testset "istril with positive k and rectangular" begin
         A = [1 0 0 0; 1e-12 1 0 0; 0 1e-12 1 0];
-        @test IsApprox.istril(A, 0, EachApprox(atol=1e-9));
+        @test IsApprox.istril(A, 0, Approx(atol=1e-9));
         @test !IsApprox.istril(A, -2, Equal());
     end
 
     @testset "issymmetric/ishermitian wrong-shape combos" begin
         A = rand(ComplexF64, 2, 3);
         @test !issymmetric(A, Approx());
-        @test !ishermitian(A, EachApprox());
+        @test !ishermitian(A, Approx());
     end
 
     @testset "isposdef/semidef complex small imag" begin

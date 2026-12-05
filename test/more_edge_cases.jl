@@ -1,9 +1,9 @@
 # Edge cases and code paths that the other tests do not reach. These pin current behavior.
 using SparseArrays: sparse
 
-@testset "isone on small matrices, Equal and EachApprox" begin
+@testset "isone on small matrices, Equal and Approx" begin
     # Matrices smaller than ISONE_CUTOFF take the _isone_triacheck path
-    for a in (Equal(), EachApprox(), EachApprox(atol = 1e-9))
+    for a in (Equal(), Approx(), Approx(atol = 1e-9))
         @test isone([1.0 0; 0 1], a)
         @test isone([1 0; 0 1], a)
         @test isone(zeros(0, 0), a)
@@ -12,27 +12,27 @@ using SparseArrays: sparse
         @test !isone([1.0 0; 1e-3 1], a)   # lower off-diagonal
         @test !isone(zeros(2, 2), a)
     end
-    @test isone([1.0 1e-12; 0 1], EachApprox(atol = 1e-9))
-    @test isone([1.0 0; 1e-12 1], EachApprox(atol = 1e-9))
+    @test isone([1.0 1e-12; 0 1], Approx(atol = 1e-9))
+    @test isone([1.0 0; 1e-12 1], Approx(atol = 1e-9))
     @test !isone([1.0 1e-12; 0 1], Equal())
     @test isone(sparse([1.0 0; 0 1]), Approx())
-    @test isone(sparse([1.0 0; 0 1]), EachApprox())
+    @test isone(sparse([1.0 0; 0 1]), Approx())
     @test isone([1 0; 0 1], Approx())
 end
 
-@testset "issymmetric on complex matrices, Equal and EachApprox" begin
+@testset "issymmetric on complex matrices, Equal and Approx" begin
     C = ComplexF64[1 2im; 2im 1]   # symmetric, not Hermitian
-    for a in (Equal(), EachApprox())
+    for a in (Equal(), Approx())
         @test issymmetric(C, a)
         @test !ishermitian(C, a)
         @test !issymmetric(ComplexF64[1 2im; -2im 1], a)
     end
-    @test issymmetric(C + ComplexF64[0 1e-12; 0 0], EachApprox(atol = 1e-9))
+    @test issymmetric(C + ComplexF64[0 1e-12; 0 0], Approx(atol = 1e-9))
     @test !issymmetric(C + ComplexF64[0 1e-12; 0 0], Equal())
 end
 
 @testset "isreal of Hermitian and Symmetric with uplo = :L" begin
-    a = EachApprox(atol = 1e-10)
+    a = Approx(atol = 1e-10)
     # Only the stored (lower) triangle is read
     @test isreal(Hermitian(ComplexF64[1 99im; 1e-14im 2], :L), a)
     @test !isreal(Hermitian(ComplexF64[1 0; 1im 2], :L), a)
@@ -43,20 +43,13 @@ end
     @test isreal(Symmetric([1.0 2; 2 1], :L), Equal())
 end
 
-@testset "EachApprox: element mismatch" begin
-    @test !isapprox([1.0, 2.0], [1.0, 2.1], EachApprox())
-    @test isapprox([1.0, 2.0], [1.0, 2.0 + 1e-12], EachApprox())
-    @test !isapprox([1.0, 2.0], [1.0, 2.0 + 1e-12], Equal())
-    @test isapprox(Float64[], Float64[], EachApprox())
-end
-
 @testset "NaN and Inf" begin
     A = [NaN 0; 0 1]
     @test !ishermitian(A, Equal())   # as LinearAlgebra.ishermitian
-    @test !ishermitian(A, EachApprox())
-    @test ishermitian(A, EachApprox(nans = true))
+    @test !ishermitian(A, Approx())
     @test ishermitian(A, Approx(nans = true))
-    for a in (Equal(), Approx(), EachApprox())
+    @test ishermitian(A, Approx(nans = true))
+    for a in (Equal(), Approx())
         @test !isposdef(NaN, a)
         @test !ispossemidef(NaN, a)
         @test !iszero(NaN, a)
@@ -90,7 +83,7 @@ end
 end
 
 @testset "Integer, Bool, Diagonal and empty matrices" begin
-    for a in (Equal(), Approx(), EachApprox())
+    for a in (Equal(), Approx())
         @test isinvolution([0 1; 1 0], a)
         @test isinvolution(-[1 0; 0 1], a)
         @test isunitary(LinearAlgebra.Diagonal([1.0, -1.0]), a)
@@ -102,5 +95,5 @@ end
         @test !isidempotent([1 1; 0 0] * 2, a)
     end
     @test isinvolution(Bool[0 1; 1 0], Equal())
-    @test isunitary([0 1; 1 0], EachApprox())
+    @test isunitary([0 1; 1 0], Approx())
 end

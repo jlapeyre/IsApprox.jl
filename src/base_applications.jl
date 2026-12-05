@@ -15,7 +15,6 @@ import LinearAlgebra: ishermitian, issymmetric, istriu, istril, isbanded, isdiag
 Return true if x is approximately equal to one, according to approx.
 - Equal: exact equality.
 - Approx: forwards to isapprox(x, one(x); approx.kw...), typically norm-based for arrays.
-- EachApprox: element-wise approximate equality for arrays.
 Optimized paths exist for StridedMatrix to avoid excess allocation.
 """
 Base.isone(x, approx_test::AbstractApprox) = isapprox(x, one(x), approx_test)
@@ -26,14 +25,12 @@ Base.isone(x, approx_test::AbstractApprox) = isapprox(x, one(x), approx_test)
 Return true if x is approximately equal to zero, according to approx.
 - Equal: exact equality.
 - Approx: forwards to isapprox(x, zero(x); approx.kw...), typically norm-based for arrays.
-- EachApprox: element-wise approximate equality for arrays.
 Use iszero(approx)(x) to obtain a predicate for broadcasting/folds.
 """
 Base.iszero(x, approx_test::AbstractApprox) = isapprox(x, zero(x), approx_test)
 
 iszero(approx_test::AbstractApprox) = x -> iszero(x, approx_test)
 function iszero(x::AbstractArray, approx::AbstractApprox)
-    approx = _scaled(approx, x)
     @inbounds for xi in x
         iszero(xi, approx) || return false
     end
@@ -58,7 +55,6 @@ const ISONE_CUTOFF = 2^21 # 2M
 function isone(A::StridedMatrix, approx_test::AbstractApprox)
     m, n = size(A)
     m != n && return false # only square matrices can satisfy x == one(x)
-    approx_test = _scaled(approx_test, A, [one(eltype(A))])  # compared with the identity
     return if sizeof(A) < ISONE_CUTOFF
         _isone_triacheck(A, m, approx_test)
     else
@@ -100,7 +96,6 @@ end
 Return true if A is Hermitian under the notion of approximate equality given by approx.
 - Equal: exact Hermitian test.
 - Approx: compares A to adjoint(A) via isapprox with norm-based semantics.
-- EachApprox: checks symmetry pairwise element-wise against adjoint entries.
 Non-square arrays return false.
 """
 function ishermitian(A::AbstractMatrix, approx_test::AbstractApprox)
@@ -108,7 +103,6 @@ function ishermitian(A::AbstractMatrix, approx_test::AbstractApprox)
     if indsm != indsn
         return false
     end
-    approx_test = _scaled(approx_test, A)
     @inbounds for i in indsn, j in i:last(indsn)
         isapprox(A[i, j], adjoint(A[j, i]), approx_test) || return false
     end
@@ -139,7 +133,6 @@ issymmetric(A::Symmetric, ::Approx) = true
 Return true if A is symmetric under approx.
 - Equal: exact symmetry.
 - Approx: compares A to transpose(A) via isapprox (norm-based for arrays).
-- EachApprox: element-wise comparison against transpose(A).
 Non-square arrays return false.
 """
 issymmetric(A::AbstractMatrix{<:Real}, approx_test::AbstractApprox) =
@@ -155,7 +148,6 @@ function issymmetric(A::AbstractMatrix, approx_test::AbstractApprox)
     if indsm != indsn
         return false
     end
-    approx_test = _scaled(approx_test, A)
     @inbounds for i in first(indsn):last(indsn), j in i:last(indsn)
         isapprox(A[i, j], transpose(A[j, i]), approx_test) || return false
     end
@@ -191,7 +183,7 @@ isreal(z::Complex, approx_test::AbstractApprox) = isapprox(real(z), z, approx_te
 isreal(x::AbstractArray{<:Real}, approx_test::AbstractApprox) = true
 
 isreal(approx_test::AbstractApprox) = x -> isreal(x, approx_test)
-isreal(x::AbstractArray, approx_test::AbstractApprox) = all(isreal(_scaled(approx_test, x)), x)
+isreal(x::AbstractArray, approx_test::AbstractApprox) = all(isreal(approx_test), x)
 
 # `Approx` compares in norm, as `isapprox` does for arrays: `x` is close to a real array.
 # Arrays of arrays fall back to the element-wise method above.
@@ -202,7 +194,6 @@ isreal(A::HermOrSym{<:Real}, approx_test::AbstractApprox) = true
 isreal(A::HermOrSym{<:Real}, ::Approx) = true
 isreal(A::HermOrSym, approx_test::Approx) = isapprox(real.(A), A, approx_test)
 function isreal(A::HermOrSym, approx_test::AbstractApprox)
-    approx_test = _scaled(approx_test, A)
     n = size(A, 1)
     data = A.data
     isherm = A isa Hermitian
@@ -288,7 +279,6 @@ Offset arrays are not supported.
 """
 function istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     _require_one_based_indexing(A)
-    approx = _scaled(approx, A)
     m, n = size(A)
     @inbounds for j in 1:n
         i0 = max(1, j - k + 1)  # first row with j - i < k; max keeps the index in bounds
@@ -321,7 +311,6 @@ Offset arrays are not supported.
 """
 function istril(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     _require_one_based_indexing(A)
-    approx = _scaled(approx, A)
     m, n = size(A)
     for j in max(1, k + 2):n
         for i in 1:min(j - k - 1, m)
