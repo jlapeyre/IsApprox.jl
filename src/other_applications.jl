@@ -334,6 +334,7 @@ function isprobdist(itr, approx_test::Approx)
     return negpart <= _abstol(approx_test, LinearAlgebra.norm(rvals), T)
 end
 
-# Predicates that might be added, from QuantumInfo.jl: ischannel, iscp, isliouvillian, istp,
-# isunital. (From Yao.jl and elsewhere: commutes, isnormalized, isinvolution, isidempotent and
-# isnormal are done.)
+# Predicates that might be added, from QuantumInfo.jl: ischannel and iscp (for a Choi matrix,
+# which needs a convention for the order of subsystems), and isliouvillian. Done: istp and
+# isunital (for Kraus operators, in more_predicates.jl), commutes, isnormalized, isinvolution,
+# isidempotent, isnormal.
