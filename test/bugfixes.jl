@@ -215,3 +215,30 @@ end
     end
     @test isposdef(S, Equal())
 end
+
+@testset "Scalar methods for isinvolution, isidempotent, isnormal" begin
+    # Scalars behave like 1x1 matrices
+    for a in (Equal(), Approx(), EachApprox())
+        @test IsApprox.isnormal(2.0, a)
+        @test IsApprox.isnormal(1 + 2im, a)
+        @test isinvolution(1.0, a)
+        @test isinvolution(-1, a)
+        @test !isinvolution(2.0, a)
+        @test !isinvolution(1im, a)    # (im)^2 == -1
+        @test isidempotent(0.0, a)
+        @test isidempotent(1, a)
+        @test !isidempotent(0.5, a)
+        @test !isidempotent(-1.0, a)
+        for f in (isinvolution, isidempotent, IsApprox.isnormal)
+            @test f(3.0, a) == f(fill(3.0, 1, 1), a)
+            @test f(-1.0, a) == f(fill(-1.0, 1, 1), a)
+        end
+    end
+    @test isinvolution(-1.0)
+    @test isidempotent(1.0)
+    @test IsApprox.isnormal(1.0)
+    @test isinvolution(1 + 1e-12, Approx())
+    @test !isinvolution(1 + 1e-12, Equal())
+    @test isidempotent(1 + 1e-12, EachApprox())
+    @test isinvolution(1im, UpToPhase())   # -1 is one up to a phase
+end

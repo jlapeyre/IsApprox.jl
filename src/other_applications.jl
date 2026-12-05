@@ -158,6 +158,9 @@ isunitary(J::LinearAlgebra.UniformScaling, approx_test::AbstractApprox) = isunit
 
 isinvolution(x) = isinvolution(x, Equal())
 
+## Scalars are treated as 1x1 matrices, as for `ishermitian` and `isunitary`.
+isinvolution(x::Number, approx_test::AbstractApprox) = isone(x * x, approx_test)
+
 """
     isinvolution(m::AbstractMatrix, approx_test::AbstractApprox)
 
@@ -199,6 +202,8 @@ Return true if m is idempotent under approx, i.e., m * m ≈ m.
 """
 isidempotent(x) = isidempotent(x, Equal())
 
+isidempotent(x::Number, approx_test::AbstractApprox) = isapprox(x * x, x, approx_test)
+
 function isidempotent(m::AbstractMatrix, approx_test::AbstractApprox)
     _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m, m, approx_test)
@@ -213,6 +218,9 @@ Return true if m is normal under approx, i.e., m * m' ≈ m' * m.
 - EachApprox: element-wise closeness.
 """
 isnormal(x) = isnormal(x, Equal())
+
+## Every scalar is normal: x * x' == x' * x
+isnormal(x::Number, ::AbstractApprox) = true
 
 function isnormal(m::AbstractMatrix, approx_test::AbstractApprox)
     _require_one_based_indexing(m)
