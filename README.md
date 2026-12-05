@@ -77,10 +77,7 @@ or piracy and does not interfere with any existing code using predicates, `isapp
 
 ## Examples
 
-See this [Jupyter notebook](https://github.com/jlapeyre/IsApprox.jl/blob/main/Notebooks/IsApprox.ipynb)
-for examples. Note that the notebook predates the v2 API and is out of date.
-
-See also the [test suite](https://github.com/jlapeyre/IsApprox.jl/blob/main/test/runtests.jl).
+See the [test suite](https://github.com/jlapeyre/IsApprox.jl/blob/main/test/runtests.jl).
 
 ## Motivation
 
