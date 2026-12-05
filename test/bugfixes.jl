@@ -385,3 +385,35 @@ end
     @test ispossemidef(L - 1e-5 * I, Approx(atol = 1e-3))
     @test !ispossemidef(L - 1e-5 * I, Approx(rtol = 1e-8))
 end
+
+@testset "Approx is norm-based for istriu, istril, isbanded, isdiag, isreal" begin
+    a = Approx()
+    # Tiny entries relative to the norm; these used to require exact zeros with Approx()
+    @test isdiag([1.0 1e-17; 0 1], a)
+    @test IsApprox.istriu([1.0 0; 1e-17 1], 0, a)
+    @test IsApprox.istril([1.0 1e-17; 0 1], 0, a)
+    @test IsApprox.isbanded([1.0 2 1e-17; 3 4 5; 0 6 7], -1, 1, a)
+    @test isreal([1, 1e-17im], a)
+    @test isdiag(Hermitian(ComplexF64[1 1e-17im; -1e-17im 2]), a)
+    @test isdiag(sparse([1.0 1e-17; 0 1]), a)
+    # Not small relative to the norm
+    @test !isdiag([1.0 1e-3; 0 1], a)
+    @test !IsApprox.istriu([1.0 0; 1e-3 1], 0, a)
+    @test !IsApprox.isbanded([1.0 2 1e-3; 3 4 5; 0 6 7], -1, 1, a)
+    @test !isreal([1, 1e-3im], a)
+    @test !isdiag(Hermitian(ComplexF64[1 1e-3im; -1e-3im 2]), a)
+    # Consistent with ishermitian and isone, which were already norm-based
+    A = [1.0 1e-17; 0 1]
+    @test isdiag(A, a) == isone(A, a) == ishermitian(A, a) == true
+    # atol
+    @test isdiag([1.0 1e-7; 0 1], Approx(atol = 1e-6))
+    @test !isdiag([1.0 1e-5; 0 1], Approx(atol = 1e-6))
+    # Element-wise approx types are unchanged: zero must be within atol
+    @test !isdiag([1.0 1e-17; 0 1], EachApprox())
+    @test isdiag([1.0 1e-17; 0 1], EachApprox(atol = 1e-12))
+    @test !isreal([1, 1e-17im], EachApprox())
+    # Offset arrays are rejected, as for the other approx types
+    O = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
+    @test_throws ArgumentError IsApprox.istriu(O, 0, a)
+    @test_throws ArgumentError isdiag(O, a)
+end
