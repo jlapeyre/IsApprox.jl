@@ -58,8 +58,13 @@ isposdef(x::Real, approx_test::AbstractApprox) = x > zero(x) && !iszero(x, appro
 
 ## For both positive definite and positive semidefinite
 function _isposdef(m::AbstractMatrix, approx_test::AbstractApprox, posdeffunc)
+    _require_one_based_indexing(m)  # as LinearAlgebra.isposdef
     ! ishermitian(m, approx_test) && return false
-    evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(m))
+    # `eigvals` of a `Hermitian` wrapping e.g. a sparse matrix is not defined, so make it dense.
+    # Element types without a LAPACK `eigvals`, such as `BigFloat`, still throw a MethodError
+    # (unless a package such as GenericLinearAlgebra provides one).
+    dense = m isa StridedMatrix ? m : Matrix(m)
+    evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(dense))
     return all(x -> posdeffunc(x, approx_test), evs)
 end
 
@@ -88,7 +93,14 @@ end
 #isposdef(A::AbstractMatrix) = isposdef(A, Equal())
 # copied from dense.jl
 isposdef(A::AbstractMatrix, ::Equal) =
-    ishermitian(A, Equal()) && LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
+    _require_one_based_indexing(A) && ishermitian(A, Equal()) &&
+    LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
+
+## Offset arrays: functions that multiply matrices (`m' * m`, `m * m`, `X * Y`) reject arrays
+## with indices other than 1, as `LinearAlgebra.isone` and `isposdef` do. On Julia 1.12,
+## multiplying `OffsetArray`s can corrupt memory and crash Julia (1.13 throws a
+## DimensionMismatch). Functions that only index elements, like `isunitary` with `Equal` or
+## `EachApprox`, work with offset arrays.
 
 ## Compared two methods:
 ## a) Allocate, ie m' * m. b) iterate over columns
@@ -124,6 +136,7 @@ isunitary(x) = isunitary(x, Equal())
 ## Use vector norm.
 ## Slower, but more generally useful.
 function isunitary(m::AbstractMatrix, approx_test::Approx)
+    _require_one_based_indexing(m)
     axes(m, 1) == axes(m, 2) || return false
     return isapprox(m' * m, LinearAlgebra.I, approx_test)
 end
@@ -172,6 +185,7 @@ function isinvolution(m::AbstractMatrix, approx::AbstractApprox)
 end
 
 function isinvolution(m::AbstractMatrix, approx_test::Approx)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m, LinearAlgebra.I, approx_test)
 end
 
@@ -186,6 +200,7 @@ Return true if m is idempotent under approx, i.e., m * m ≈ m.
 isidempotent(x) = isidempotent(x, Equal())
 
 function isidempotent(m::AbstractMatrix, approx_test::AbstractApprox)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m, m, approx_test)
 end
 
@@ -200,6 +215,7 @@ Return true if m is normal under approx, i.e., m * m' ≈ m' * m.
 isnormal(x) = isnormal(x, Equal())
 
 function isnormal(m::AbstractMatrix, approx_test::AbstractApprox)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m', m' * m, approx_test)
 end
 
@@ -208,7 +224,10 @@ end
 
 Return `true` if `X` and `Y` commute.
 """
-commutes(X, Y, approx_test::AbstractApprox) = isapprox(X * Y, Y * X, approx_test)
+function commutes(X, Y, approx_test::AbstractApprox)
+    _require_one_based_indexing(X, Y)
+    return isapprox(X * Y, Y * X, approx_test)
+end
 
 commutes(X, Y) = commutes(X, Y, Equal())
 
@@ -217,7 +236,10 @@ commutes(X, Y) = commutes(X, Y, Equal())
 
 Return `true` if `X` and `Y` anticommute.
 """
-anticommutes(X, Y, approx_test::AbstractApprox) = isapprox(X * Y, -(Y * X), approx_test)
+function anticommutes(X, Y, approx_test::AbstractApprox)
+    _require_one_based_indexing(X, Y)
+    return isapprox(X * Y, -(Y * X), approx_test)
+end
 
 anticommutes(X, Y) = anticommutes(X, Y, Equal())
 
@@ -227,12 +249,10 @@ anticommutes(X, Y) = anticommutes(X, Y, Equal())
 Return `true` if `itr` is normalized, that is, if the items sum to one.
 If `itr` is a dictionary, the items are the values.
 """
-isnormalized(itr, approx_test::AbstractApprox) = isnormalized(Base.IteratorEltype(itr), itr, approx_test)
-isnormalized(::Base.EltypeUnknown, itr, approx_test::AbstractApprox) = isapprox(sum(itr), 1, approx_test)
-isnormalized(::Base.HasEltype, itr, approx_test::AbstractApprox) = isapprox(sum(itr), one(eltype(itr)), approx_test)
-isnormalized(d::_AbstractDict{<:Any, V}, approx_test::AbstractApprox) where {V} = isapprox(sum(values(d)), one(V), approx_test)
-# isnormalized(x::Base.HasEltype, approx_test::AbstractApprox) = throw(MethodError(isnormalized, (x, approx_test)))
-# isnormalized(x::Base.EltypeUnknown, approx_test::AbstractApprox) = throw(MethodError(isnormalized, (x, approx_test)))
+isnormalized(itr, approx_test::AbstractApprox) = _isone_sum(sum(itr), approx_test)
+isnormalized(d::_AbstractDict, approx_test::AbstractApprox) = _isone_sum(sum(values(d)), approx_test)
+# Use `one` of the sum rather than of the element type, which may be abstract (e.g. `Any`)
+_isone_sum(s, approx_test) = isapprox(s, one(s), approx_test)
 isnormalized(x) = isnormalized(x, Equal())
 
 # A Vector has no algebraic interpretation wrt isposdef, ispossemidef. So we don't define

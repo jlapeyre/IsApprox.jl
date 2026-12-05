@@ -1,4 +1,5 @@
 # Regression tests for bugs fixed after v2.0.2
+using SparseArrays: sparse
 
 @testset "EachApprox, UpToPhase respect array shape" begin
     A = [1 2; 3 4]
@@ -129,4 +130,88 @@ end
     @test isposdef(1 + 1e-12im, Approx(atol = 1e-10))
     @test !isposdef(1e-12 + 0im, Approx(atol = 1e-10))
     @test !isposdef(1 + 1e-3im, Approx(atol = 1e-10))
+end
+
+@testset "isinteger compares with the nearest integer" begin
+    # Used trunc, so values just below an integer compared with the wrong integer.
+    for a in (Approx(), EachApprox())
+        @test isinteger(1 - 1e-12, a)
+        @test isinteger(1 + 1e-12, a)
+        @test isinteger(-1 + 1e-12, a)
+        @test isinteger(-1 - 1e-12, a)
+        @test isinteger(3 - 1e-9, a)
+        @test isinteger(complex(3 - 1e-9, 0.0), a)
+        @test !isinteger(2.5, a)
+        @test !isinteger(-2.5, a)
+        @test !isinteger(0.4999, a)
+    end
+    @test isinteger(-1e-12, Approx(atol = 1e-8))
+    @test !isinteger(1 - 1e-12, Equal())
+    @test isinteger(-3.0, Equal())
+    @test !isinteger(1 - 1e-5, Approx())
+end
+
+@testset "isnormalized, isprobdist with abstract element types" begin
+    @test isnormalized(Any[0.5, 0.5])
+    @test !isnormalized(Any[0.5, 0.6])
+    @test isnormalized(Real[1 // 2, 0.5])
+    @test isnormalized((1, 0.0))
+    @test isnormalized(Dict{Int, Any}(1 => 0.5, 2 => 0.5))
+    @test isnormalized(Dict{Int, Real}(1 => 1 // 4, 2 => 0.75))
+    @test isprobdist(Any[0.5, 0.5])
+    @test !isprobdist(Any[1.5, -0.5])
+    @test isnormalized(x / 10 for x in 1:4)
+    @test isnormalized(Any[0.5, 0.5 + 1e-12], Approx())
+    @test !isnormalized(Float64[])
+    @test isprobdist([1 + 1e-10, -1e-10], Approx(atol = 1e-8))
+    @test !isprobdist([1 + 1e-10, -1e-10], Equal())
+    @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]))
+    @test !isprobdist(Dictionary([:a, :b], [1.25, -0.25]))
+end
+
+@testset "Offset arrays" begin
+    O = OffsetArray([2.0 1; 1 2], 0:1, 0:1)
+    OI = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
+    # Functions that multiply matrices reject offset arrays (on Julia 1.12 the
+    # product can crash Julia).
+    @test_throws ArgumentError isunitary(OI, Approx())
+    @test_throws ArgumentError isinvolution(OI, Approx())
+    for a in (Equal(), Approx(), EachApprox())
+        @test_throws ArgumentError isidempotent(OI, a)
+        @test_throws ArgumentError IsApprox.isnormal(OI, a)
+        @test_throws ArgumentError commutes(OI, OI, a)
+        @test_throws ArgumentError anticommutes(OI, OI, a)
+        # As in LinearAlgebra
+        @test_throws ArgumentError isone(OI, a)
+        @test_throws ArgumentError isposdef(O, a)
+        @test_throws ArgumentError isdiag(O, a)
+        @test_throws ArgumentError IsApprox.istril(O, 0, a)
+        # Element-wise functions work
+        @test ishermitian(O, a)
+        @test issymmetric(O, a)
+        @test !ishermitian(OffsetArray([2.0 1; 0 2], 0:1, 0:1), a)
+    end
+    for a in (Equal(), EachApprox())
+        @test isunitary(OI, a)
+        @test !isunitary(O, a)
+        @test isinvolution(OI, a)
+    end
+    @test commutes(2, 3)
+    @test anticommutes([0 1; 1 0], [1 0; 0 -1])
+end
+
+@testset "isposdef, ispossemidef for non-strided matrices" begin
+    S = sparse([2.0 1; 1 2])
+    for a in (Approx(), EachApprox())
+        @test isposdef(S, a)
+        @test ispossemidef(S, a)
+        @test !isposdef(sparse([1.0 0; 0 0]), a)
+        @test ispossemidef(sparse([1.0 0; 0 0]), a)
+        @test isposdef(LinearAlgebra.Diagonal([1.0, 2.0]), a)
+        @test !isposdef(LinearAlgebra.Diagonal([1.0, -2.0]), a)
+        @test isposdef(view([2.0 1 0; 1 2 0; 0 0 1], 1:2, 1:2), a)
+        @test isposdef(Hermitian([2.0 1; 1 2]), a)
+        @test isposdef([2 1; 1 2], a)  # Int
+    end
+    @test isposdef(S, Equal())
 end

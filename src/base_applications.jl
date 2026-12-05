@@ -46,7 +46,9 @@ iszero(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(x, zero(x), a
 isone(x::BigInt, ::Equal) = Base.isone(x)
 iszero(x::BigInt, ::Equal) = Base.iszero(x)
 
-isone(A::AbstractMatrix, approx_test::AbstractApprox) = _issquare(A) && isapprox(A, one(A), approx_test)
+# Check indices here rather than rely on `one(A)`, whose error differs between Julia versions
+isone(A::AbstractMatrix, approx_test::AbstractApprox) =
+    _require_one_based_indexing(A) && _issquare(A) && isapprox(A, one(A), approx_test)
 isone(A::StridedMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, one(A), approx_test)
 
 # dense.jl
@@ -227,7 +229,7 @@ isinteger(x::Rational, ::Equal) = Base.isinteger(x)
 
 Return true if x is (approximately) an integer under approx.
 - Integer types: always true.
-- AbstractFloat: false if x is not finite, else compares x to trunc(x) under approx.
+- AbstractFloat: false if x is not finite, else compares x to round(x) under approx.
 - Complex: requires (approximately) real and integer real part.
 - Rational: coerces to float and applies the float rule.
 - UpToPhase: for Complex, treats phase-insensitive magnitude for the integer check.
@@ -240,8 +242,10 @@ isinteger(x::Integer, ::AbstractApprox) = true
 ## We choose to this implementation because the default relative tolerance is
 ## reasonable. That is, `isapprox(approx_test, x - trunc(x), 0)` requires
 ## specifying `atol`.
-# `isfinite`: trunc(Inf) == Inf, but Inf is not an integer (as in `Base.isinteger`).
-isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isfinite(x) && isapprox(x, trunc(x), approx_test)
+## Compare with the nearest integer, `round(x)`, not `trunc(x)`: for x = 1 - 1e-12,
+## trunc(x) == 0 is the wrong integer to compare with, whereas round(x) == 1.
+# `isfinite`: round(Inf) == Inf, but Inf is not an integer (as in `Base.isinteger`).
+isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isfinite(x) && isapprox(x, round(x), approx_test)
 
 # complex.jl
 isinteger(z::Complex, approx_test::AbstractApprox) =
