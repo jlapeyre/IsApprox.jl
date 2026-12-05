@@ -488,8 +488,71 @@ end
     @test isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.0 + 1e-12], [3.0]], a)
     @test !isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.1], [3.0]], a)
 
-    # UpToPhase uses the same tolerance
+    # UpToPhase compares in norm, so tiny elements need not be exact zeros
     @test isapprox([1.0, 5e-16], [-1.0, 0.0], UpToPhase())
     @test !isapprox([1.0, 1e-3], [-1.0, 0.0], UpToPhase())
     @test isreal(cis(0.3) .* [1.0, 2.0 + 1e-17im], UpToPhase())
+end
+
+@testset "UpToPhase compares in norm with the optimal phase" begin
+    a = UpToPhase()
+    A = [1.0+2im 3; -1im 0.5]
+    B = [0.3 -1im; 2 1+1im]
+    for θ in (0.0, 0.7, pi, -2.0)
+        @test isapprox(cis(θ) * A, A, a)
+        @test !isapprox(cis(θ) * A + [1e-3 0; 0 0], A, a)
+    end
+    @test isapprox(-[1.0, 2], [1.0, 2], a)
+    @test !isapprox(A, B, a)
+
+    # The phase of dot(B, A) minimizes the Frobenius norm of A - z * B
+    C = cis(1.1) * B + [1e-3 0; 2e-3im 0]
+    z = sign(LinearAlgebra.dot(B, C))
+    d = LinearAlgebra.norm(C - z * B)
+    @test all(δ -> LinearAlgebra.norm(C - cis(δ) * z * B) >= d, (-1e-3, 1e-3, -0.1, 0.1, 1.0))
+
+    # Same as isapprox after multiplying by that phase, with any keywords, including the norm
+    maxnorm(v) = maximum(abs, v)
+    x = ones(1000)
+    y = copy(x)
+    y[1] += 20 * sqrt(eps())
+    @test isapprox(x, y, a)                  # Frobenius: one error hides among many
+    @test !isapprox(x, y, UpToPhase(norm = maxnorm))
+    @test isapprox(cis(0.2) * x, x, UpToPhase(norm = maxnorm))
+    @test !isapprox(cis(0.2) * [1.0, 1e-3], [1.0, 1e-3 + 1e-6], UpToPhase(norm = maxnorm, rtol = 1e-8))
+
+    # A small element with a wrong phase does not spoil the phase taken from all elements
+    B = [1e-12 + 0im, 1.0]
+    A = cis(0.5) .* B
+    A[1] = 1e-12 * cis(2.0)
+    @test isapprox(A, B, a)
+
+    # Scalars: equal up to a phase iff the absolute values agree
+    @test isapprox(1im, 1, a)
+    @test isapprox(cis(0.3) * 2.0, 2.0 + 1e-12, a)
+    @test !isapprox(2, 1, a)
+    @test !isapprox(0.0, 1e-20, a)
+    @test isapprox(0.0, 1e-20, UpToPhase(atol = 1e-15))
+
+    # Empty, non-finite and nested arrays
+    @test isapprox(Float64[], Float64[], a)
+    @test isapprox([Inf, 1.0], [Inf, 1.0], a)
+    @test !isapprox([NaN, 1.0], [NaN, 1.0], a)
+    @test isapprox([NaN, 1.0], [NaN, 1.0], UpToPhase(nans = true))
+    @test isapprox([[1.0, 2im], [3.0]], cis(0.2) .* [[1.0, 2im], [3.0]], a)
+
+    # isreal: the phase that minimizes the imaginary part
+    @test isreal(cis(0.3) * [1.0 2; -3 4], a)
+    @test isreal(cis(0.3) * [1.0 0; 0 1e-12], a)
+    @test isreal(cis(-1.2) * [1e-3 0; 0 5.0] + [0 1e-12im; 0 0], a)
+    @test !isreal([1.0 1im; 1 1], a)
+    @test !isreal(cis(0.3) * [1.0 0; 0 1.0 + 1e-3im], a)
+
+    # Predicates
+    @test isone(cis(1.0) * [1.0 1e-12; 0 1], a)
+    @test !isone([1 0; 0 -1], a)
+    @test !ishermitian([1 1im; 1 1], a)
+    @test ishermitian(cis(0.4) * [2.0 1-1im; 1+1im 3], a)
+    @test isdiag(cis(0.4) * [2.0 1e-12; 0 3], a)
+    @test !isdiag(cis(0.4) * [2.0 1e-3; 0 3], a)
 end
