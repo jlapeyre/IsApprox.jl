@@ -563,3 +563,23 @@ end
     @test_throws DimensionMismatch isapprox(ones(2, 3), I, a)
     @test_throws DimensionMismatch isapprox(I, ones(2, 3), a)
 end
+
+@testset "Predicates of UniformScaling are those of the scalar" begin
+    I = LinearAlgebra.I
+    preds = (
+        isone, iszero, isreal, isdiag, IsApprox.istriu, IsApprox.istril, ishermitian, issymmetric,
+        isposdef, ispossemidef, isunitary, isinvolution, isidempotent, IsApprox.isnormal,
+    )
+    for f in preds, a in (Equal(), Approx(), UpToPhase()), λ in (1, 2.0, 1im, -1, 0, 1 + 1e-12, 0.5 + 0.5im)
+        @test f(λ * I, a) == f(λ, a)
+    end
+    # Agrees with LinearAlgebra, where it defines the predicate (Julia 1.0 lacks some)
+    for f in (isone, iszero, isdiag, ishermitian, issymmetric, isposdef), λ in (1, 2.0, 1im, -1, 0)
+        applicable(f, λ * I) && @test f(λ * I, Equal()) == f(λ * I)
+    end
+    @test isone((1 + 1e-12) * I, Approx())
+    @test !isone((1 + 1e-12) * I, Equal())
+    @test isone(1im * I, UpToPhase())
+    @test isapprox(I, 1im * I, UpToPhase())
+    @test !isapprox(I, 2I, UpToPhase())
+end

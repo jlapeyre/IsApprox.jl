@@ -334,20 +334,6 @@ function isprobdist(itr, approx_test::Approx)
     return negpart <= _abstol(approx_test, LinearAlgebra.norm(rvals), T)
 end
 
-# Some of the following from QuantumInfo.jl
-# might be implemented here:
-# ischannel
-# iscp
-# isliouvillian
-# istp
-# isunital
-
-# Yao.jl
-#
-# iscommute
-# [done] isnormalized
-# isreflexive  <-- isinvolution is a better name, See above
-
-# From other libraries
-# isidempotent
-# isnormal
+# Predicates that might be added, from QuantumInfo.jl: ischannel, iscp, isliouvillian, istp,
+# isunital. (From Yao.jl and elsewhere: commutes, isnormalized, isinvolution, isidempotent and
+# isnormal are done.)
