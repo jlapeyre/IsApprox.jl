@@ -1,6 +1,4 @@
 ### The functions in this file extend functions of the same names in `Base` and `LinearAlgebra`.
-### It may be necessary to instead replace the `Base` and `LinearAlgebra` functions
-### if `IsApprox` is widely adopted.
 
 using LinearAlgebra: Hermitian, Symmetric, HermOrSym
 
@@ -36,7 +34,6 @@ function iszero(x::AbstractArray, approx::AbstractApprox)
     end
     return true
 end
-# iszero(x::AbstractArray, approx_test::AbstractApprox) = all(iszero(approx_test), x)
 # `Approx` compares in norm, as `isapprox` does for arrays. Arrays of arrays fall back to
 # the element-wise method above, because `zero` is not defined for them.
 iszero(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(x, zero(x), approx_test)
@@ -86,9 +83,6 @@ end
 end
 
 ### ishermitian, issymmetric
-
-# The call `ishermitian(A::AbstractMatrix, B::AbstractMatrix) lowers
-# to exactly the same code as that in LinearAlgebra
 
 """
     ishermitian(A::AbstractMatrix, approx::AbstractApprox)
@@ -142,7 +136,7 @@ issymmetric(A::AbstractMatrix{<:Real}, approx_test::Approx) = ishermitian(A, app
 # This method uses the isapprox interface, which compares using the Frobenius norm.
 issymmetric(A::AbstractMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, transpose(A), approx_test)
 
-# Copied from LinearAlgebra. Why does the iteration over i differ slightly from ishermitian ?
+# Copied from LinearAlgebra
 function issymmetric(A::AbstractMatrix, approx_test::AbstractApprox)
     indsm, indsn = axes(A)
     if indsm != indsn
@@ -151,11 +145,6 @@ function issymmetric(A::AbstractMatrix, approx_test::AbstractApprox)
     @inbounds for i in first(indsn):last(indsn), j in i:last(indsn)
         isapprox(A[i, j], transpose(A[j, i]), approx_test) || return false
     end
-    # for i = first(indsn):last(indsn), j = (i):last(indsn)
-    #     if ! isapprox(A[i,j], transpose(A[j,i]), approx_test)
-    #         return false
-    #     end
-    # end
     return true
 end
 
@@ -177,8 +166,6 @@ Return true if x is real under approx.
 """
 isreal(x::Real, approx_test::AbstractApprox) = true
 isreal(z::Complex, approx_test::AbstractApprox) = isapprox(real(z), z, approx_test)
-# Old way
-#isreal(z::Complex, approx_test::AbstractApprox) = iszero(imag(z), approx_test)
 
 isreal(x::AbstractArray{<:Real}, approx_test::AbstractApprox) = true
 
@@ -221,9 +208,7 @@ end
 
 ### isinteger
 
-# This must be changed if this is integrated into Base
-# isinteger(x) = isinteger(x, Equal())
-# We use union or explicit types to avoid method ambiguity. Is there a way around this ?
+# With `Equal`, use `Base.isinteger`. Methods for specific types avoid method ambiguities.
 isinteger(x::BigFloat, ::Equal) = Base.isinteger(x)
 isinteger(x::Rational, ::Equal) = Base.isinteger(x)
 
@@ -241,13 +226,9 @@ Return true if x is (approximately) an integer under approx.
 isinteger(x::Integer, ::AbstractApprox) = true
 
 # floatfuncs.jl
-## The original is x - trunc(x) == 0. So this implementation might differ
-## from the stock version of isinteger for some user's subtype of AbstractFloat.
-## We choose to this implementation because the default relative tolerance is
-## reasonable. That is, `isapprox(approx_test, x - trunc(x), 0)` requires
-## specifying `atol`.
-## Compare with the nearest integer, `round(x)`, not `trunc(x)`: for x = 1 - 1e-12,
-## trunc(x) == 0 is the wrong integer to compare with, whereas round(x) == 1.
+## Compare `x` with the nearest integer, `round(x)`, so that the default relative tolerance
+## works. (`Base.isinteger` compares `x - trunc(x)` with zero, which with a tolerance would
+## require `atol`; and for x = 1 - 1e-12, trunc(x) == 0 is the wrong integer.)
 # `isfinite`: round(Inf) == Inf, but Inf is not an integer (as in `Base.isinteger`).
 isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isfinite(x) && isapprox(x, round(x), approx_test)
 
@@ -255,15 +236,13 @@ isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isfinite(x) && isappr
 isinteger(z::Complex, approx_test::AbstractApprox) =
     isreal(z, approx_test) && isinteger(real(z), approx_test)
 
-# TODO: Need to think about difference between real(z) and abs(z) regarding tolerance in all
-# methods for complex numbers (not just isinteger)
 isinteger(z::Complex, approx_test::UpToPhase) = isinteger(abs(z), approx_test)
 
 isinteger(x::Rational, approx_test::AbstractApprox) = isinteger(float(x), approx_test)
 
 ### istriu, istril, isbanded, isdiag
 
-# For compatibility
+# Like `Base.require_one_based_indexing`, which Julia 1.0 lacks, but returning `true`
 _require_one_based_indexing(A...) = !Base.has_offset_axes(A...) || throw(ArgumentError("offset arrays are not supported but got an array with index other than 1"))
 
 """
@@ -292,8 +271,8 @@ end
 istriu(::Number, ::AbstractApprox) = true
 
 ## With `Approx`, the triangular and banded predicates compare in norm, as `isapprox` does for
-## arrays: `A` is close to the triangular (or banded) part of `A`. The other approx types test
-## each element that must vanish with `iszero`.
+## arrays: `A` is close to the triangular (or banded) part of `A`. `Equal` tests each element
+## that must vanish with `iszero`.
 istriu(A::AbstractMatrix, k::Integer, approx::Approx) =
     _require_one_based_indexing(A) && isapprox(A, LinearAlgebra.triu(A, k), approx)
 
