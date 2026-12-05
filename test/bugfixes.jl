@@ -337,3 +337,23 @@ end
     @test ispossemidef(1 + 1e-12im, Approx(atol = 1e-10))
     @test !ispossemidef(1 + 1e-3im, Approx(atol = 1e-10))
 end
+
+@testset "commutes, anticommutes with UpToPhase are ordinary (anti)commutation" begin
+    U = UpToPhase()
+    X = [0 1; 1 0]
+    Z = [1 0; 0 -1]
+    # X and Z anticommute and do not commute. Both used to be true with UpToPhase,
+    # since -1 is a phase.
+    @test !commutes(X, Z, U)
+    @test anticommutes(X, Z, U)
+    @test commutes(X, X, U)
+    @test !anticommutes(X, X, U)
+    for θ in (0.4, pi / 2), φ in (0.0, -1.3)
+        @test commutes(cis(θ) * X, cis(φ) * X, U)
+        @test anticommutes(cis(θ) * X, cis(φ) * Z, U)
+        @test !commutes(cis(θ) * X, cis(φ) * Z, U)
+    end
+    # The other relation, X * Y ≈ ω Y * X, is available through isapprox
+    @test isapprox(X * Z, Z * X, U)
+    @test commutes(2, 3, U)
+end
