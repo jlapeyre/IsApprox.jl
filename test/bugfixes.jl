@@ -1,0 +1,90 @@
+# Regression tests for bugs fixed after v2.0.2
+
+@testset "EachApprox, UpToPhase respect array shape" begin
+    A = [1 2; 3 4]
+    v = vec(A)
+    for a in (EachApprox(), UpToPhase())
+        @test !isapprox(A, v, a)
+        @test !isapprox(reshape(1:6, 2, 3), reshape(1:6, 3, 2), a)
+        @test isapprox(A, copy(A), a)
+    end
+end
+
+@testset "Non-square matrices are false, not an error" begin
+    N = rand(2, 3)
+    for a in (Equal(), Approx(), EachApprox())
+        @test !ishermitian(N, a)
+        @test !issymmetric(N, a)
+        @test !isone(N, a)
+        @test !isunitary(N, a)
+        @test !isinvolution(N, a)
+        @test !isidempotent(N, a)
+        @test !IsApprox.isnormal(N, a)
+        @test !isposdef(N, a)
+        @test !ispossemidef(N, a)
+    end
+    # Non-strided matrix
+    T = transpose(rand(3, 2))
+    @test !isone(T, Approx())
+    @test isone(transpose([1.0 0.0; 0.0 1.0]), Approx())
+end
+
+@testset "isinteger of non-finite values is false" begin
+    for a in (Equal(), Approx(), EachApprox(), UpToPhase())
+        for x in (Inf, -Inf, NaN, Inf32, BigFloat(Inf))
+            @test !isinteger(x, a)
+        end
+        @test !isinteger(complex(Inf, 0.0), a)
+        @test !isinteger(1 // 0, a)
+        @test isinteger(3.0, a)
+    end
+end
+
+@testset "iszero with Approx is norm-based for all numeric arrays" begin
+    # Each element is within atol, but the norm is not.
+    a = Approx(atol = 1e-6)
+    @test !iszero([8e-7, 8e-7], a)
+    @test !iszero([8e-7 8e-7], a)
+    @test !iszero(view([8e-7, 8e-7, 1.0], 1:2), a)
+    @test iszero([8e-7, 8e-7], EachApprox(atol = 1e-6))
+    @test iszero([1e-7, 1e-7], a)
+    @test iszero(zeros(3), Approx())
+    @test !iszero([1e-7, 0.0], Approx())
+    # Arrays of arrays are compared element-wise
+    @test iszero([[0.0, 1e-9], [0.0]], Approx(atol = 1e-8))
+end
+
+@testset "Approx is norm-based for complex issymmetric and wrapped matrices" begin
+    # One element pair differs by 1e-9; relative to the norm (~1e6) that is tiny.
+    R = [1e6 1e-9; 0 1.0]
+    C = ComplexF64.(R)
+    @test issymmetric(R, Approx())
+    @test issymmetric(C, Approx())
+    @test ishermitian(C, Approx())
+    @test !issymmetric(C, EachApprox())
+    @test !issymmetric(C, Equal())
+
+    S = Symmetric(ComplexF64[1e6 1e-9im; 1e-9im 1.0])
+    @test ishermitian(S, Approx())
+    @test !ishermitian(S, EachApprox())
+    @test !ishermitian(Symmetric(ComplexF64[1 1im; 1im 1]), Approx())
+
+    H = Hermitian(ComplexF64[1e6 1e-9im; -1e-9im 1.0])
+    @test issymmetric(H, Approx())
+    @test !issymmetric(H, EachApprox())
+    @test !issymmetric(Hermitian(ComplexF64[1 1im; -1im 1]), Approx())
+
+    @test issymmetric(Symmetric(rand(3, 3)), Approx())
+    @test issymmetric(Symmetric(rand(ComplexF64, 3, 3)), Approx())
+    @test issymmetric(Hermitian(rand(3, 3)), Approx())
+end
+
+@testset "istriu with large negative k stays in bounds" begin
+    # Under the current convention, istriu(A, k, approx) requires A[i, j] ≈ 0 for i > j + k.
+    # For k <= -size(A, 1) every element is constrained. Indices below 1 used to be read.
+    @test !IsApprox.istriu(ones(2, 2), -5, Equal())
+    @test IsApprox.istriu(zeros(2, 2), -5, Equal())
+    A = [0.0 0.0; 0.0 1.0]
+    @test !IsApprox.istriu(A, -3, Equal())
+    @test IsApprox.istriu(A, 0, Equal())
+end

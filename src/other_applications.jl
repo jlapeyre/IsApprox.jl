@@ -153,7 +153,7 @@ function isinvolution(m::AbstractMatrix, approx::AbstractApprox)
 end
 
 function isinvolution(m::AbstractMatrix, approx_test::Approx)
-    return isapprox(m * m, LinearAlgebra.I, approx_test)
+    return _issquare(m) && isapprox(m * m, LinearAlgebra.I, approx_test)
 end
 
 """
@@ -167,7 +167,7 @@ Return true if m is idempotent under approx, i.e., m * m ≈ m.
 isidempotent(x) = isidempotent(x, Equal())
 
 function isidempotent(m::AbstractMatrix, approx_test::AbstractApprox)
-    return isapprox(m * m, m, approx_test)
+    return _issquare(m) && isapprox(m * m, m, approx_test)
 end
 
 """
@@ -181,7 +181,7 @@ Return true if m is normal under approx, i.e., m * m' ≈ m' * m.
 isnormal(x) = isnormal(x, Equal())
 
 function isnormal(m::AbstractMatrix, approx_test::AbstractApprox)
-    return isapprox(m * m', m' * m, approx_test)
+    return _issquare(m) && isapprox(m * m', m' * m, approx_test)
 end
 
 """

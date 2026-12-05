@@ -39,12 +39,15 @@ function iszero(x::AbstractArray, approx::AbstractApprox)
     return true
 end
 # iszero(x::AbstractArray, approx_test::AbstractApprox) = all(iszero(approx_test), x)
+# `Approx` compares in norm, as `isapprox` does for arrays. Arrays of arrays fall back to
+# the element-wise method above, because `zero` is not defined for them.
+iszero(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(x, zero(x), approx_test)
 
 isone(x::BigInt, ::Equal) = Base.isone(x)
 iszero(x::BigInt, ::Equal) = Base.iszero(x)
 
-isone(A::StridedMatrix, approx_test::Approx) = isapprox(A, one(A), approx_test)
-iszero(A::StridedMatrix, approx_test::Approx) = isapprox(A, zero(A), approx_test)
+isone(A::AbstractMatrix, approx_test::AbstractApprox) = _issquare(A) && isapprox(A, one(A), approx_test)
+isone(A::StridedMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, one(A), approx_test)
 
 # dense.jl
 const ISONE_CUTOFF = 2^21 # 2M
@@ -108,7 +111,7 @@ function ishermitian(A::AbstractMatrix, approx_test::AbstractApprox)
 end
 
 # This method uses the isapprox interface, which compares using the Frobenius norm.
-ishermitian(A::AbstractMatrix, approx_test::Approx) = isapprox(A, adjoint(A), approx_test)
+ishermitian(A::AbstractMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, adjoint(A), approx_test)
 
 ishermitian(x::Number, approx_test::AbstractApprox) = isapprox(x, conj(x), approx_test)
 ishermitian(A::Hermitian, ::AbstractApprox) = true
@@ -116,10 +119,14 @@ ishermitian(A::Hermitian, ::Approx) = true
 ishermitian(A::Symmetric{<:Real}, ::AbstractApprox) = true
 ishermitian(A::Symmetric{<:Real}, ::Approx) = true
 ishermitian(A::Symmetric{<:Complex}, approx_test::AbstractApprox) = isreal(A, approx_test)
-ishermitian(A::Symmetric{<:Complex}, approx_test::Approx) = isreal(A, approx_test)
+# Approx compares in norm, like the generic AbstractMatrix method
+ishermitian(A::Symmetric{<:Complex}, approx_test::Approx) = isapprox(A, adjoint(A), approx_test)
 issymmetric(A::Hermitian{<:Real}, ::AbstractApprox) = true
+issymmetric(A::Hermitian{<:Real}, ::Approx) = true
 issymmetric(A::Hermitian{<:Complex}, approx_test::AbstractApprox) = isreal(A, approx_test)
+issymmetric(A::Hermitian{<:Complex}, approx_test::Approx) = isapprox(A, transpose(A), approx_test)
 issymmetric(A::Symmetric, ::AbstractApprox) = true
+issymmetric(A::Symmetric, ::Approx) = true
 
 """
     issymmetric(A::AbstractMatrix, approx::AbstractApprox)
@@ -132,6 +139,10 @@ Non-square arrays return false.
 """
 issymmetric(A::AbstractMatrix{<:Real}, approx_test::AbstractApprox) =
     ishermitian(A, approx_test)
+issymmetric(A::AbstractMatrix{<:Real}, approx_test::Approx) = ishermitian(A, approx_test)
+
+# This method uses the isapprox interface, which compares using the Frobenius norm.
+issymmetric(A::AbstractMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, transpose(A), approx_test)
 
 # Copied from LinearAlgebra. Why does the iteration over i differ slightly from ishermitian ?
 function issymmetric(A::AbstractMatrix, approx_test::AbstractApprox)
@@ -216,7 +227,7 @@ isinteger(x::Rational, ::Equal) = Base.isinteger(x)
 
 Return true if x is (approximately) an integer under approx.
 - Integer types: always true.
-- AbstractFloat: compares x to trunc(x) under approx.
+- AbstractFloat: false if x is not finite, else compares x to trunc(x) under approx.
 - Complex: requires (approximately) real and integer real part.
 - Rational: coerces to float and applies the float rule.
 - UpToPhase: for Complex, treats phase-insensitive magnitude for the integer check.
@@ -229,7 +240,8 @@ isinteger(x::Integer, ::AbstractApprox) = true
 ## We choose to this implementation because the default relative tolerance is
 ## reasonable. That is, `isapprox(approx_test, x - trunc(x), 0)` requires
 ## specifying `atol`.
-isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isapprox(x, trunc(x), approx_test)
+# `isfinite`: trunc(Inf) == Inf, but Inf is not an integer (as in `Base.isinteger`).
+isinteger(x::AbstractFloat, approx_test::AbstractApprox) = isfinite(x) && isapprox(x, trunc(x), approx_test)
 
 # complex.jl
 isinteger(z::Complex, approx_test::AbstractApprox) =
@@ -258,7 +270,7 @@ function istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     _require_one_based_indexing(A)
     m, n = size(A)
     @inbounds for j in 1:n
-        i0 = j + k + 1
+        i0 = max(1, j + k + 1)  # without max, A[i0, j] is read out of bounds under @inbounds
         i0 <= m || continue
         for i in i0:m
             iszero(A[i, j], approx) || return false
