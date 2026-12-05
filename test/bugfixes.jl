@@ -1,4 +1,5 @@
 # Regression tests for bugs fixed after v2.0.2
+using SparseArrays: sparse
 
 @testset "EachApprox, UpToPhase respect array shape" begin
     A = [1 2; 3 4]
@@ -197,4 +198,20 @@ end
     end
     @test commutes(2, 3)
     @test anticommutes([0 1; 1 0], [1 0; 0 -1])
+end
+
+@testset "isposdef, ispossemidef for non-strided matrices" begin
+    S = sparse([2.0 1; 1 2])
+    for a in (Approx(), EachApprox())
+        @test isposdef(S, a)
+        @test ispossemidef(S, a)
+        @test !isposdef(sparse([1.0 0; 0 0]), a)
+        @test ispossemidef(sparse([1.0 0; 0 0]), a)
+        @test isposdef(LinearAlgebra.Diagonal([1.0, 2.0]), a)
+        @test !isposdef(LinearAlgebra.Diagonal([1.0, -2.0]), a)
+        @test isposdef(view([2.0 1 0; 1 2 0; 0 0 1], 1:2, 1:2), a)
+        @test isposdef(Hermitian([2.0 1; 1 2]), a)
+        @test isposdef([2 1; 1 2], a)  # Int
+    end
+    @test isposdef(S, Equal())
 end

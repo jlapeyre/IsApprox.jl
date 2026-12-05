@@ -58,8 +58,13 @@ isposdef(x::Real, approx_test::AbstractApprox) = x > zero(x) && !iszero(x, appro
 
 ## For both positive definite and positive semidefinite
 function _isposdef(m::AbstractMatrix, approx_test::AbstractApprox, posdeffunc)
+    _require_one_based_indexing(m)  # as LinearAlgebra.isposdef
     ! ishermitian(m, approx_test) && return false
-    evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(m))
+    # `eigvals` of a `Hermitian` wrapping e.g. a sparse matrix is not defined, so make it dense.
+    # Element types without a LAPACK `eigvals`, such as `BigFloat`, still throw a MethodError
+    # (unless a package such as GenericLinearAlgebra provides one).
+    dense = m isa StridedMatrix ? m : Matrix(m)
+    evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(dense))
     return all(x -> posdeffunc(x, approx_test), evs)
 end
 
