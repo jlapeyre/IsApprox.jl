@@ -486,6 +486,7 @@ end
     @test isapprox([NaN, 1.0], [NaN, 1.0], EachApprox(nans = true))
     # Arrays of arrays: element-wise, each pair with its own tolerance
     @test isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.0 + 1e-12], [3.0]], a)
+    @test !isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.1], [3.0]], a)
 
     # UpToPhase uses the same tolerance
     @test isapprox([1.0, 5e-16], [-1.0, 0.0], UpToPhase())
