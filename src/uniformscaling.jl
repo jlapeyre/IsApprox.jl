@@ -20,5 +20,9 @@ ispossemidef(J::_UniformScaling, a::AbstractApprox) = ispossemidef(J.λ, a)
 isinvolution(J::_UniformScaling, a::AbstractApprox) = isinvolution(J.λ, a)
 isidempotent(J::_UniformScaling, a::AbstractApprox) = isidempotent(J.λ, a)
 isnormal(::_UniformScaling, ::AbstractApprox) = true
+isskewhermitian(J::_UniformScaling, a::AbstractApprox) = isskewhermitian(J.λ, a)
+isskewsymmetric(J::_UniformScaling, a::AbstractApprox) = isskewsymmetric(J.λ, a)
+isisometry(J::_UniformScaling, a::AbstractApprox) = isisometry(J.λ, a)
+isprojector(J::_UniformScaling, a::AbstractApprox) = isprojector(J.λ, a)
 
 Base.isapprox(J1::_UniformScaling, J2::_UniformScaling, a::UpToPhase) = isapprox(J1.λ, J2.λ, a)

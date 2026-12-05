@@ -19,6 +19,22 @@ Design requirements of `IsApprox` are:
 * It should incur no run-time performance penalty for existing calls of `isapprox` and other
   predicate functions, such as `isone`.
 
+### New in v3.1
+
+New predicates, each with `Equal`, `Approx` and `UpToPhase`. See their docstrings.
+
+* `isskewhermitian(A)`, `isskewsymmetric(A)`: `A == -A'`, `A == -transpose(A)`.
+* `isisometry(V)`: `V' * V == I`, for `V` with at least as many rows as columns. A square
+  isometry is unitary.
+* `isprojector(P)`: an orthogonal projector, Hermitian and idempotent. Faster than testing the
+  two separately (for oblique projectors, use `isidempotent`).
+* `isstochastic(A; dims = 1)`, `isdoublystochastic(A)`: non-negative entries, and each column
+  (`dims = 1`, the default) or row (`dims = 2`) sums to one.
+* `isdensitymatrix(ρ)`: positive semidefinite with trace one. `ispure(ρ)`: `ρ == ψ * ψ'` for a
+  unit vector `ψ`; with `Approx` it takes `O(n^2)` operations and computes no eigenvalues.
+* `istp(kraus)`, `isunital(kraus)`: a quantum channel given by a vector of Kraus operators is
+  trace preserving, `sum(K' * K) == I`, or unital, `sum(K * K') == I`.
+
 ### Note: behavior changes in v3
 
 `EachApprox` is removed, and some predicates give different results than in v2:
@@ -125,7 +141,10 @@ Three subtypes of `AbstractApprox` are included:
 `IsApprox` implements the interface at least partially for each of: `isone`, `iszero`,
 `ishermitian`, `issymmetric`, `isreal`, `isinteger`, `istriu`, `istril`, `isbanded`, `isdiag`,
 `isposdef`, `ispossemidef`, `isunitary`, `isinvolution`, `isidempotent`, `isnormal`,
-`commutes`, `anticommutes`, `isnormalized`, `isprobdist`.
+`commutes`, `anticommutes`, `isnormalized`, `isprobdist`, `isskewhermitian`, `isskewsymmetric`,
+`isisometry`, `isprojector`, `isstochastic`, `isdoublystochastic`, `isdensitymatrix`, `ispure`,
+`istp`, `isunital`. Each also accepts `LinearAlgebra.I` and other `UniformScaling`s, where it
+makes sense.
 
 Consider `ishermitian`.
 

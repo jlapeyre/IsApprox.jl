@@ -69,6 +69,7 @@ end
 include("edge_cases.jl")
 include("bugfixes.jl")
 include("more_edge_cases.jl")
+include("new_predicates.jl")
 
 @testset "isreal(Hermitian) checks diagonal" begin
     using LinearAlgebra: Hermitian, I

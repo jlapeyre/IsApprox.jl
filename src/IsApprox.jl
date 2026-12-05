@@ -4,6 +4,8 @@ using Dictionaries: Dictionaries
 export AbstractApprox, Equal, Approx, UpToPhase
 export isposdef, ispossemidef, isunitary, isinvolution, isidempotent, isnormal, commutes, anticommutes
 export isnormalized, isprobdist
+export isskewhermitian, isskewsymmetric, isisometry, isprojector, isstochastic, isdoublystochastic
+export isdensitymatrix, ispure, istp, isunital
 # From LinearAlgebra
 export ishermitian, issymmetric, istriu, istril, isbanded, isdiag
 
@@ -19,6 +21,7 @@ include("core.jl")
 include("base_applications.jl")
 include("other_applications.jl")
 include("uptophase.jl")
+include("more_predicates.jl")
 include("uniformscaling.jl")
 
 using PrecompileTools: @setup_workload, @compile_workload
