@@ -100,6 +100,19 @@ _values_vector(d::AbstractDict) = [x for x in values(d)]
 Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive or
 approximately zero. With `Approx` and `EachApprox`, "approximately zero" is relative to the
 largest eigenvalue: `abs(λ) <= max(atol, rtol * maximum(abs, eigenvalues))`.
+
+!!! warning
+    With `Equal()`, which is also the default of `ispossemidef(m)`, `m` must be exactly
+    Hermitian and the *computed* eigenvalues must be non-negative, compared with zero exactly.
+    Eigenvalues are computed with rounding errors, so for a singular positive semidefinite
+    matrix an eigenvalue that is zero in exact arithmetic is typically computed as a small
+    number of either sign, e.g. `-1e-16`, and the result can be `false`. For example,
+    `ispossemidef(v * v')` is `false` for `v = [1.0, 2, 3]`. For computed matrices use
+    `Approx()` or `EachApprox()`.
+
+    `Equal()` is kept exact on purpose, so that it stays distinct from the approximate types:
+    giving it a small tolerance for rounding errors would make it a variant of `Approx()`
+    with a different default tolerance.
 """
 function ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, ispossemidef)
