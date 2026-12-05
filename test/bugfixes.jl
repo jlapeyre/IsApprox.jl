@@ -167,3 +167,34 @@ end
     @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]))
     @test !isprobdist(Dictionary([:a, :b], [1.25, -0.25]))
 end
+
+@testset "Offset arrays" begin
+    O = OffsetArray([2.0 1; 1 2], 0:1, 0:1)
+    OI = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
+    # Functions that multiply matrices reject offset arrays (on Julia 1.12 the
+    # product can crash Julia).
+    @test_throws ArgumentError isunitary(OI, Approx())
+    @test_throws ArgumentError isinvolution(OI, Approx())
+    for a in (Equal(), Approx(), EachApprox())
+        @test_throws ArgumentError isidempotent(OI, a)
+        @test_throws ArgumentError IsApprox.isnormal(OI, a)
+        @test_throws ArgumentError commutes(OI, OI, a)
+        @test_throws ArgumentError anticommutes(OI, OI, a)
+        # As in LinearAlgebra
+        @test_throws ArgumentError isone(OI, a)
+        @test_throws ArgumentError isposdef(O, a)
+        @test_throws ArgumentError isdiag(O, a)
+        @test_throws ArgumentError IsApprox.istril(O, 0, a)
+        # Element-wise functions work
+        @test ishermitian(O, a)
+        @test issymmetric(O, a)
+        @test !ishermitian(OffsetArray([2.0 1; 0 2], 0:1, 0:1), a)
+    end
+    for a in (Equal(), EachApprox())
+        @test isunitary(OI, a)
+        @test !isunitary(O, a)
+        @test isinvolution(OI, a)
+    end
+    @test commutes(2, 3)
+    @test anticommutes([0 1; 1 0], [1 0; 0 -1])
+end

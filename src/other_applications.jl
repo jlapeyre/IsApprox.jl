@@ -90,6 +90,12 @@ end
 isposdef(A::AbstractMatrix, ::Equal) =
     ishermitian(A, Equal()) && LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
 
+## Offset arrays: functions that multiply matrices (`m' * m`, `m * m`, `X * Y`) reject arrays
+## with indices other than 1, as `LinearAlgebra.isone` and `isposdef` do. On Julia 1.12,
+## multiplying `OffsetArray`s can corrupt memory and crash Julia (1.13 throws a
+## DimensionMismatch). Functions that only index elements, like `isunitary` with `Equal` or
+## `EachApprox`, work with offset arrays.
+
 ## Compared two methods:
 ## a) Allocate, ie m' * m. b) iterate over columns
 ## Found:
@@ -124,6 +130,7 @@ isunitary(x) = isunitary(x, Equal())
 ## Use vector norm.
 ## Slower, but more generally useful.
 function isunitary(m::AbstractMatrix, approx_test::Approx)
+    _require_one_based_indexing(m)
     axes(m, 1) == axes(m, 2) || return false
     return isapprox(m' * m, LinearAlgebra.I, approx_test)
 end
@@ -172,6 +179,7 @@ function isinvolution(m::AbstractMatrix, approx::AbstractApprox)
 end
 
 function isinvolution(m::AbstractMatrix, approx_test::Approx)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m, LinearAlgebra.I, approx_test)
 end
 
@@ -186,6 +194,7 @@ Return true if m is idempotent under approx, i.e., m * m ≈ m.
 isidempotent(x) = isidempotent(x, Equal())
 
 function isidempotent(m::AbstractMatrix, approx_test::AbstractApprox)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m, m, approx_test)
 end
 
@@ -200,6 +209,7 @@ Return true if m is normal under approx, i.e., m * m' ≈ m' * m.
 isnormal(x) = isnormal(x, Equal())
 
 function isnormal(m::AbstractMatrix, approx_test::AbstractApprox)
+    _require_one_based_indexing(m)
     return _issquare(m) && isapprox(m * m', m' * m, approx_test)
 end
 
@@ -208,7 +218,10 @@ end
 
 Return `true` if `X` and `Y` commute.
 """
-commutes(X, Y, approx_test::AbstractApprox) = isapprox(X * Y, Y * X, approx_test)
+function commutes(X, Y, approx_test::AbstractApprox)
+    _require_one_based_indexing(X, Y)
+    return isapprox(X * Y, Y * X, approx_test)
+end
 
 commutes(X, Y) = commutes(X, Y, Equal())
 
@@ -217,7 +230,10 @@ commutes(X, Y) = commutes(X, Y, Equal())
 
 Return `true` if `X` and `Y` anticommute.
 """
-anticommutes(X, Y, approx_test::AbstractApprox) = isapprox(X * Y, -(Y * X), approx_test)
+function anticommutes(X, Y, approx_test::AbstractApprox)
+    _require_one_based_indexing(X, Y)
+    return isapprox(X * Y, -(Y * X), approx_test)
+end
 
 anticommutes(X, Y) = anticommutes(X, Y, Equal())
 
