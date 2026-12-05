@@ -445,8 +445,12 @@ end
 @testset "isnormal" begin
     m = rand(ComplexF64, 3, 3);
     @test !isnormal(m)
-    @test isnormal(m * m')
+    # Equal: use a matrix whose products are exact. For a computed matrix such as m * m',
+    # H * H' and H' * H are computed differently and can differ by rounding errors, depending
+    # on the BLAS kernels of the CPU, so testing them with Equal is flaky.
+    @test isnormal(ComplexF64[2 1im; -1im 3])
     @test isnormal(m * m', Approx())
+    @test isnormal(m * m', EachApprox())
     @test isidempotent([1 0; 0 0])
     @test !isidempotent(m)
 end
