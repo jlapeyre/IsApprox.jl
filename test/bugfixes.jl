@@ -107,3 +107,26 @@ end
     @test IsApprox.isbanded(T, -1, 1, Equal())
     @test !IsApprox.isbanded(T, 0, 1, Equal())
 end
+
+@testset "isposdef with tolerance means clearly positive (v3)" begin
+    for a in (Equal(), Approx(), EachApprox(), Approx(atol = 1e-8), EachApprox(atol = 1e-8))
+        @test !isposdef(zeros(2, 2), a)
+        @test ispossemidef(zeros(2, 2), a)
+        @test !isposdef(0.0, a)
+        @test ispossemidef(0.0, a)
+        @test isposdef(1.0, a)
+        @test isposdef([2.0 1.0; 1.0 2.0], a)
+        @test !isposdef(-1.0, a)
+        @test !ispossemidef(-1.0, a)
+    end
+    # Positive, but within tolerance of zero: semidefinite, not definite
+    @test !isposdef(1e-10, Approx(atol = 1e-8))
+    @test ispossemidef(1e-10, Approx(atol = 1e-8))
+    @test isposdef(1e-10, Equal())
+    @test !isposdef([1.0 0.0; 0.0 1e-12], EachApprox(atol = 1e-8))
+    @test ispossemidef([1.0 0.0; 0.0 1e-12], EachApprox(atol = 1e-8))
+    # Complex scalars: imaginary part must be approximately zero
+    @test isposdef(1 + 1e-12im, Approx(atol = 1e-10))
+    @test !isposdef(1e-12 + 0im, Approx(atol = 1e-10))
+    @test !isposdef(1 + 1e-3im, Approx(atol = 1e-10))
+end

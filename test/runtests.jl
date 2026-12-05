@@ -230,14 +230,15 @@ end
     @test isposdef(1)
     @test ! isposdef(0)
     @test ! isposdef(-1e5)
-    @test isposdef(-1e-10, Approx(atol=1e-8))
+    @test ! isposdef(-1e-10, Approx(atol=1e-8))  # within tolerance of zero: not definite (v3)
     @test isposdef(1 + 1e-10im, Approx(atol=1e-8))
     @test ! isposdef(1 + 1e-10im, Equal())
 
     m3 = [1 0; 0 0]
     @test ispossemidef(m3)
     @test ! isposdef(m3)
-    @test isposdef(m3, Approx())
+    @test ! isposdef(m3, Approx())  # eigenvalue 0: semidefinite, not definite (v3)
+    @test ispossemidef(m3, Approx())
 end
 
 @testset "isunitary isinvolution" begin

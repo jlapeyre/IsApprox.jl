@@ -10,6 +10,20 @@
 `IsApprox` implements an interface for applying different definitions of "approximate" in tests for approximate (or exact) equality.
 It is also fun and hip.
 
+### Note: behavior changes in v3
+
+Two predicates give different results than in v2:
+
+* `istriu(A, k, approx)` and `isbanded(A, kl, ku, approx)` now use the same sign convention
+  for `k` and `kl` as `LinearAlgebra.istriu` and `LinearAlgebra.isbanded`. In v2 the sign in
+  `istriu` was reversed, so for example `isbanded(A, -1, 1, approx)` was `false` for a tridiagonal
+  matrix. (`istril` already agreed with `LinearAlgebra`.)
+
+* `isposdef(x, approx)` for `approx` other than `Equal()` now requires `x` (or each eigenvalue of a
+  matrix) to be positive and not approximately zero. In v2 it was the same as `ispossemidef`, so,
+  for example, `isposdef(zeros(2, 2), EachApprox())` was `true`. `ispossemidef` is unchanged.
+  The reasoning is given in comments in `src/other_applications.jl`.
+
 ### Note: API change for v2
 
 Methods in this package extend predicate functions defined in `Base` and `LinearAlgebra`.
