@@ -2,7 +2,7 @@
     AbstractApprox
 
 Supertype of types specifying how equality or approximate equality should
-be computed. See `Equal`, `Approx`, and `EachApprox`.
+be computed. See `Equal`, `Approx`, `EachApprox`, and `UpToPhase`.
 """
 abstract type AbstractApprox end
 
@@ -13,18 +13,18 @@ else
 end
 
 """
-    Equal <: AbstractApprox
+    Equal() <: AbstractApprox
 
-Approximate equality test that actually demands strict equality.
+Approximate equality test that actually demands exact equality, `x == y`.
 """
 struct Equal <: AbstractApprox
 end
 
 """
-    EachApprox <: AbstractApprox
+    EachApprox(; kws...) <: AbstractApprox
 
-Demands that each pair of elements are approximately equal.
-`kw` are keyword pairs that are forwarded to `isapprox`.
+Demands that each pair of elements is approximately equal, according to
+`isapprox(x, y; kws...)`. For example, `EachApprox(atol=1e-9)`.
 """
 struct EachApprox{T} <: AbstractApprox
     kw::T
@@ -35,11 +35,10 @@ end
 EachApprox(; kws...) = EachApprox(kws)
 
 """
-   Approx(; kws...) <: AbstractApprox
+    Approx(; kws...) <: AbstractApprox
 
-Specifies using the legacy `isapprox` interface. For example, for
-`AbstractMatrix`, vector norms are used to test closeness.  `kw` are keyword
-pairs that are forwarded to `isapprox`.  For example, `Approx(atol=1e-9)`.
+Specifies closeness as defined by `isapprox(x, y; kws...)`. For arrays, this compares in
+norm. For example, `Approx(atol=1e-9)`.
 """
 struct Approx{T} <: AbstractApprox
     kw::T
