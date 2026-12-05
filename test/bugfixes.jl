@@ -79,12 +79,31 @@ end
     @test issymmetric(Hermitian(rand(3, 3)), Approx())
 end
 
-@testset "istriu with large negative k stays in bounds" begin
-    # Under the current convention, istriu(A, k, approx) requires A[i, j] ≈ 0 for i > j + k.
-    # For k <= -size(A, 1) every element is constrained. Indices below 1 used to be read.
-    @test !IsApprox.istriu(ones(2, 2), -5, Equal())
-    @test IsApprox.istriu(zeros(2, 2), -5, Equal())
+@testset "istriu with large k stays in bounds" begin
+    # istriu(A, k, approx) requires A[i, j] ≈ 0 for j - i < k. For k >= size(A, 2)
+    # every element is constrained. Indices below 1 must not be read.
+    @test !IsApprox.istriu(ones(2, 2), 5, Equal())
+    @test IsApprox.istriu(zeros(2, 2), 5, Equal())
     A = [0.0 0.0; 0.0 1.0]
-    @test !IsApprox.istriu(A, -3, Equal())
+    @test !IsApprox.istriu(A, 3, Equal())
     @test IsApprox.istriu(A, 0, Equal())
+end
+
+@testset "istriu, istril, isbanded agree with LinearAlgebra" begin
+    for A in (rand(4, 4), rand(3, 5), rand(5, 3), LinearAlgebra.triu(rand(4, 4), -1),
+              LinearAlgebra.tril(rand(4, 4), 1), LinearAlgebra.triu(LinearAlgebra.tril(rand(5, 5), 1), -1),
+              LinearAlgebra.triu(rand(4, 4), 2), LinearAlgebra.tril(rand(4, 4), -2))
+        for k in -6:6
+            @test IsApprox.istriu(A, k, Equal()) == LinearAlgebra.istriu(A, k)
+            @test IsApprox.istril(A, k, Equal()) == LinearAlgebra.istril(A, k)
+            @test IsApprox.istriu(A, k, EachApprox()) == LinearAlgebra.istriu(A, k)
+            @test IsApprox.istril(A, k, Approx()) == LinearAlgebra.istril(A, k)
+        end
+        for kl in -4:2, ku in -2:4
+            @test IsApprox.isbanded(A, kl, ku, Equal()) == LinearAlgebra.isbanded(A, kl, ku)
+        end
+    end
+    T = [1 2 0; 3 4 5; 0 6 7]
+    @test IsApprox.isbanded(T, -1, 1, Equal())
+    @test !IsApprox.isbanded(T, 0, 1, Equal())
 end

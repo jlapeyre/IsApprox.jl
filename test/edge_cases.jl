@@ -13,8 +13,10 @@ using IsApprox: isnormal, isdiag, isunitary, ishermitian, issymmetric, isposdef
     @testset "triangular and banded k offsets" begin
         A = [1 0 0; 1e-12 1 0; 0 1e-12 1];
         @test IsApprox.istriu(A, 0, EachApprox(atol=1e-9));
-        @test !IsApprox.istriu(A, -1, Equal());
-        @test IsApprox.isbanded(A, 1, 0, EachApprox(atol=1e-9));
+        @test IsApprox.istriu(A, -1, Equal());   # one subdiagonal allowed, as in LinearAlgebra
+        @test !IsApprox.istriu(A, 0, Equal());
+        @test IsApprox.isbanded(A, -1, 0, EachApprox(atol=1e-9));  # lower bidiagonal
+        @test !IsApprox.isbanded(A, 0, 0, Equal());  # nonzero subdiagonal
     end
 
     @testset "UpToPhase zero-handling (arrays)" begin
