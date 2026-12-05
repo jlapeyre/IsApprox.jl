@@ -1,3 +1,5 @@
+import LinearAlgebra
+
 """
     AbstractApprox
 
@@ -133,3 +135,10 @@ function Base.isapprox(A::AbstractArray, B::AbstractArray, a::UpToPhase)
     isempty(A) && return true
     return _isapprox(A, _optimal_phase(A, B) .* B; a.kw...)
 end
+
+# `LinearAlgebra.I` and other `UniformScaling`s, which are not arrays (issue #11). As `isapprox`
+# does, a non-square matrix throws a `DimensionMismatch`.
+Base.isapprox(A::AbstractMatrix, J::LinearAlgebra.UniformScaling, a::UpToPhase) =
+    isapprox(A, Matrix(J, LinearAlgebra.checksquare(A), size(A, 1)), a)
+Base.isapprox(J::LinearAlgebra.UniformScaling, A::AbstractMatrix, a::UpToPhase) =
+    isapprox(Matrix(J, LinearAlgebra.checksquare(A), size(A, 1)), A, a)

@@ -547,3 +547,19 @@ end
     @test isdiag(cis(0.4) * [2.0 1e-12; 0 3], a)
     @test !isdiag(cis(0.4) * [2.0 1e-3; 0 3], a)
 end
+
+@testset "UpToPhase with UniformScaling (issue #11)" begin
+    I = LinearAlgebra.I
+    a = UpToPhase()
+    @test isapprox(cis(0.7) * [1.0 0; 0 1 + 1e-12], I, a)
+    @test isapprox(I, cis(0.7) * [1.0 0; 0 1], a)
+    @test isapprox(-[1.0 0; 0 1], I, a)
+    @test isapprox(cis(0.3) * [2.0 0; 0 2], 2im * I, a)
+    @test !isapprox([1.0 0; 0 -1], I, a)
+    @test !isapprox([2.0 0; 0 2], I, a)
+    @test isapprox(zeros(2, 2), 0 * I, a)
+    @test isapprox([1.0 1e-7; 0 1], I, UpToPhase(atol = 1e-6))
+    @test !isapprox([1.0 1e-7; 0 1], I, a)
+    @test_throws DimensionMismatch isapprox(ones(2, 3), I, a)
+    @test_throws DimensionMismatch isapprox(I, ones(2, 3), a)
+end
