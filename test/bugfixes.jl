@@ -243,6 +243,92 @@ end
     @test isinvolution(1im, UpToPhase())   # -1 is one up to a phase
 end
 
+@testset "UpToPhase: matrix predicates use one global phase (v3)" begin
+    U = UpToPhase()
+    c = cis(0.3)
+    H = ComplexF64[2 1im; -1im 3]           # Hermitian, positive definite
+    S = ComplexF64[1 2im; 2im 1]            # complex symmetric
+    X = [0.0 1; 1 0]                        # involution
+    P = [1.0 0; 0 0]                        # idempotent
+    I2 = [1.0 0; 0 1]
+
+    # Phase times a matrix with the property
+    @test ishermitian(c * H, U)
+    @test issymmetric(c * S, U)
+    @test isone(c * I2, U)
+    @test isinvolution(c * X, U)
+    @test isidempotent(c * P, U)
+    @test isunitary(c * I2, U)
+    @test isreal(c * [1.0, -2.0], U)
+    @test isreal([1im, 2im], U)
+    @test isposdef(c * H, U)
+    @test isposdef(-H, U)                   # -H = e^{iπ} H
+    @test ispossemidef(c * P, U)
+
+    # Each element pair has its own phase, but no single phase works
+    @test !ishermitian(ComplexF64[1 1im; 1 1], U)
+    @test !isone([1.0 0; 0 -1], U)
+    @test !isinvolution(ComplexF64[1 0; 0 1im], U)   # m^2 = diag(1, -1)
+    @test !isreal(ComplexF64[1, 1im], U)
+    @test !isposdef(ComplexF64[1 0; 0 1im], U)
+    @test !isposdef([1.0 0; 0 -1], U)                # indefinite
+    @test !ispossemidef([1.0 0; 0 -1], U)
+
+    # Phase cannot make a matrix symmetric or unitary
+    @test !issymmetric([0.0 1; -1 0], U)             # antisymmetric
+    @test !issymmetric(Hermitian(ComplexF64[1 1im; -1im 1]), U)
+    @test !isunitary([1 cis(2pi / 3); 0 0], U)       # rank 1; was true
+    @test !isunitary([1.0 1; 0 1], U)
+
+    # Wrappers
+    @test ishermitian(Hermitian(H), U)
+    @test ishermitian(Symmetric(c * [1.0 2; 2 3]), U)    # real up to a phase
+    @test !ishermitian(Symmetric(S), U)
+    @test issymmetric(Symmetric(S), U)
+    @test issymmetric(Hermitian([1.0 2; 2 3]), U)
+    @test isreal(Hermitian(ComplexF64[1 2; 2 3]), U)
+    @test !isreal(Hermitian(ComplexF64[1 2im; -2im 3]), U)   # real diagonal, imaginary off-diagonal
+
+    # Scalars: every nonzero scalar is positive up to a phase
+    @test isposdef(1im, U)
+    @test isposdef(-1.0, U)
+    @test !isposdef(0.0, U)
+    @test ispossemidef(-1.0, U)
+    @test ispossemidef(0im, U)
+    @test isreal(1im, U)
+
+    # isprobdist: one phase for all elements
+    @test isprobdist(c .* [0.25, 0.75], U)
+    @test !isprobdist([0.6, 0.8im], U)    # |sum| == 1 but the elements have different phases
+    @test !isprobdist(c .* [1.5, -0.5], U)
+    @test isprobdist(Dict(:a => 0.5im, :b => 0.5im), U)
+
+    # Tolerance applies element-wise
+    @test ishermitian(c * (H + [0 1e-12; 0 0]), UpToPhase(atol = 1e-9))
+    @test !ishermitian(c * (H + [0 1e-12; 0 0]), Equal())
+    @test isone(c * (I2 + [1e-12 0; 0 0]), UpToPhase(atol = 1e-9))
+end
+
+@testset "UpToPhase: results do not depend on a global phase" begin
+    U = UpToPhase(atol = 1e-12)
+    mats = Any[
+        ComplexF64[2 1im; -1im 3], ComplexF64[1 2im; 2im 1], [0.0 1; 1 0], [1.0 0; 0 0],
+        [1.0 0; 0 1], [1.0 0; 0 -1], [1.0 2; 3 4], ComplexF64[1 1im; 1 1], zeros(2, 2),
+        [0.0 1; -1 0], [1.0 1; 0 1] / sqrt(2), [1.0 1; 1 -1] / sqrt(2),
+    ]
+    preds = (ishermitian, issymmetric, isone, iszero, isinvolution, isidempotent, isunitary,
+             isreal, isposdef, ispossemidef, isdiag, IsApprox.isnormal)
+    for A in mats, f in preds, θ in (0.0, 0.7, pi / 2, pi, -2.1)
+        @test f(cis(θ) * A, U) == f(A, U)
+    end
+    # If A has the property, then so does e^{iθ} A up to phase
+    for A in mats, f in preds
+        if f(A, EachApprox(atol = 1e-12))
+            @test f(cis(1.1) * A, U)
+        end
+    end
+end
+
 @testset "ispossemidef of complex scalars: imaginary part relative to modulus" begin
     @test ispossemidef(0.25 + 1e-17im, Approx())
     @test isposdef(0.25 + 1e-17im, EachApprox())

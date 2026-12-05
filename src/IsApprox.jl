@@ -18,6 +18,7 @@ const _AbstractDict{T, V} = Union{AbstractDict{T, V}, Dictionaries.AbstractDicti
 include("core.jl")
 include("base_applications.jl")
 include("other_applications.jl")
+include("uptophase.jl")
 
 using PrecompileTools: @setup_workload, @compile_workload
 include("precompile.jl")
