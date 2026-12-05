@@ -130,3 +130,22 @@ end
     @test !isposdef(1e-12 + 0im, Approx(atol = 1e-10))
     @test !isposdef(1 + 1e-3im, Approx(atol = 1e-10))
 end
+
+@testset "isinteger compares with the nearest integer" begin
+    # Used trunc, so values just below an integer compared with the wrong integer.
+    for a in (Approx(), EachApprox())
+        @test isinteger(1 - 1e-12, a)
+        @test isinteger(1 + 1e-12, a)
+        @test isinteger(-1 + 1e-12, a)
+        @test isinteger(-1 - 1e-12, a)
+        @test isinteger(3 - 1e-9, a)
+        @test isinteger(complex(3 - 1e-9, 0.0), a)
+        @test !isinteger(2.5, a)
+        @test !isinteger(-2.5, a)
+        @test !isinteger(0.4999, a)
+    end
+    @test isinteger(-1e-12, Approx(atol = 1e-8))
+    @test !isinteger(1 - 1e-12, Equal())
+    @test isinteger(-3.0, Equal())
+    @test !isinteger(1 - 1e-5, Approx())
+end
