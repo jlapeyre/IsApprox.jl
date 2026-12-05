@@ -33,9 +33,9 @@ using IsApprox: isnormal, isdiag, isunitary, ishermitian, issymmetric, isposdef
         @test isapprox(A, B, UpToPhase());
     end
 
-    @testset "isnormal on scalars (current behavior)" begin
-        @test_throws MethodError isnormal(1.0);
-        @test_throws MethodError isnormal(0.0);
+    @testset "isnormal on scalars" begin
+        @test isnormal(1.0);
+        @test isnormal(0.0);
         @test isnormal([1 0; 0 1]);
     end
 
