@@ -42,7 +42,7 @@ Some predicates give different results than in v2:
   where `S` is the largest absolute value of the elements. In v2 each pair had its own
   tolerance, `rtol * max(abs(x), abs(y))`, which demands an exact zero where one element is
   zero. So, for example, `isone(Q' * Q, EachApprox())` was `false` for an orthogonal `Q`, while
-  `isunitary(Q, EachApprox())` was `true`. `UpToPhase` compares elements the same way.
+  `isunitary(Q, EachApprox())` was `true`.
 
 * With `Approx`, `istriu`, `istril`, `isbanded`, `isdiag`, `isreal` (of arrays) and
   `isprobdist` compare in norm, as `ishermitian`, `isone` and `iszero` do. For example,
@@ -53,6 +53,11 @@ Some predicates give different results than in v2:
   for `e^{iθ} A` for some θ. In v2, matrix predicates compared element by element, each pair with
   its own phase, so for example `ishermitian([1 1im; 1 1], UpToPhase())` was `true`. See
   `src/uptophase.jl`.
+
+* `UpToPhase` compares arrays in norm, as `Approx` does, after multiplying by the phase that
+  minimizes the Frobenius norm of the difference, the phase of `dot(B, A)`. In v2,
+  `isapprox(A, B, UpToPhase())` took the phase from the first pair of nonzero elements and then
+  compared element by element, so a small element could fix an inaccurate phase.
 
 Several bugs were also fixed; see the commit history.
 
@@ -114,8 +119,10 @@ Four subtypes of `AbstractApprox` are included:
   `max(atol, rtol * S)`, where `S` is the largest absolute value of the elements; that is,
   `isapprox` with the max-norm. Comparison stops at the first pair that fails.
 * `UpToPhase(; kws...)`: closeness up to a single global phase, a number whose absolute value
-  is one. `P(A, UpToPhase())` is true if `P` holds for `e^{iθ} A` for some θ. Elements are
-  compared as for `EachApprox`.
+  is one. `P(A, UpToPhase())` is true if `P` holds for `e^{iθ} A` for some θ.
+  `isapprox(A, B, UpToPhase(; kws...))` is `isapprox(A, z * B; kws...)`, where `z` is the phase
+  that minimizes the Frobenius norm of `A - z * B`, namely the phase of `dot(B, A)`. Pass `norm`
+  to compare in another norm, for example `UpToPhase(norm = x -> maximum(abs, x))`.
 
 `IsApprox` implements the interface at least partially for each of: `isone`, `iszero`,
 `ishermitian`, `issymmetric`, `isreal`, `isinteger`, `istriu`, `istril`, `isbanded`, `isdiag`,
