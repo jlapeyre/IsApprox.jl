@@ -14,24 +14,22 @@ jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }} - ${{ github.event_name }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.version == 'pre' }}
     strategy:
       fail-fast: false
+      # Keep this lean: the oldest supported Julia (from [compat] in
+      # Project.toml), the LTS, and the latest release, each on Linux;
+      # the latest release also on Windows, macOS and 32-bit Linux.
+      # 'pre' (prereleases) may fail without failing the workflow.
       matrix:
-        version:
-          - '1.12'
-          - '1.10'
-          # Disable 1.0 temporarily because of compatiblity with [workspace]
-#          - '1.0'
-        os:
-          - ubuntu-latest
-          - macOS-latest
-          - windows-latest
-        arch:
-          - x64
-          - x86
-        exclude:
-          - os: macOS-latest
-            arch: x86
+        include:
+          - {version: 'min', os: ubuntu-latest, arch: x64}
+          - {version: 'lts', os: ubuntu-latest, arch: x64}
+          - {version: '1', os: ubuntu-latest, arch: x64}
+          - {version: '1', os: ubuntu-latest, arch: x86}
+          - {version: '1', os: windows-latest, arch: x64}
+          - {version: '1', os: macOS-latest, arch: aarch64}
+          - {version: 'pre', os: ubuntu-latest, arch: x64}
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
