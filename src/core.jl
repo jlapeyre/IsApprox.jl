@@ -55,8 +55,14 @@ Approx(; kws...) = Approx(kws)
 Approximate equality up to a single global phase, that is, a number whose absolute value is one.
 `isapprox(A, B, UpToPhase())` is true if `A ≈ e^{iθ} B` for some θ, the same θ for every element.
 For a predicate `P`, such as `ishermitian` or `isone`, `P(A, UpToPhase())` is true if
-`P(e^{iθ} A)` holds for some θ. As with `EachApprox`, elements are compared one pair at a time
-with the tolerance `max(atol, rtol * S)`, where `S` is the largest absolute value of the elements.
+`P(e^{iθ} A)` holds for some θ.
+
+Arrays are compared in norm, as with `Approx`, after multiplying `B` by the phase `z` that
+minimizes the Frobenius norm `norm(A - z * B)`, namely the phase of `dot(B, A)`. That is,
+`isapprox(A, B, UpToPhase(; kws...))` is `isapprox(A, z * B; kws...)`. The keywords are those of
+`isapprox`, including `norm`; for example, `UpToPhase(norm = x -> maximum(abs, x))` requires every
+pair of elements to agree to within the tolerance. The phase is optimal for the Frobenius norm,
+and close to optimal for others when `A` and `B` agree up to a phase.
 """
 struct UpToPhase{T} <: AbstractApprox
     kw::T
@@ -132,7 +138,7 @@ end
 # For element-wise loops: an `Approx` with the absolute tolerance that `approx_test`
 # implies for these arrays. Other approx types are returned unchanged.
 _scaled(approx_test::AbstractApprox, A...) = approx_test
-_scaled(approx_test::Union{EachApprox, UpToPhase}, A::AbstractArray{<:Number}...) =
+_scaled(approx_test::EachApprox, A::AbstractArray{<:Number}...) =
     Approx(
     atol = _abstol(approx_test, _maxabs_finite(A...), _floattype(A...)), rtol = 0,
     nans = get(approx_test.kw, :nans, false)
@@ -167,54 +173,28 @@ function Base.isapprox(A::AbstractArray, B::AbstractArray, approx::EachApprox)
 end
 
 
-function Base.isapprox(x::Number, y::Number, a::UpToPhase)
-    aa = Approx(; a.kw...)
-    if isapprox(x, zero(x), aa)
-        return isapprox(y, zero(y), aa)
-    elseif isapprox(y, zero(y), aa)
-        return isapprox(x, zero(x), aa)
+# The phase `z` that minimizes `abs(x - z * y)` makes `abs(x - z * y) == abs(abs(x) - abs(y))`.
+Base.isapprox(x::Number, y::Number, a::UpToPhase) = isapprox(abs(x), abs(y); a.kw...)
+
+# The phase `z` that minimizes the Frobenius norm `norm(A - z * B)` is the phase of `dot(B, A)`:
+# `norm(A - z * B)^2 == norm(A)^2 + norm(B)^2 - 2 * real(conj(z) * dot(B, A))`. Non-finite terms
+# are skipped, so that one `Inf` or `NaN` does not make the phase undefined. If the sum is zero,
+# every phase is equally good, and `z = 1`.
+#
+# The test computes `norm(A - z * B)` directly rather than from the expression above, which
+# cancels catastrophically when `A ≈ z * B`: at the default `rtol`, `norm(A - z * B)^2` is about
+# `eps() * norm(A)^2`.
+function _optimal_phase(A, B)
+    s = zero(LinearAlgebra.dot(first(B), first(A)))
+    for (x, y) in zip(A, B)
+        p = LinearAlgebra.dot(y, x)
+        isfinite(p) && (s += p)
     end
-    return isunitary(x / y, aa)
+    return iszero(s) ? one(s) : sign(s)
 end
 
-# The phase is taken from the pair with the largest element of `B`. Every pair must then satisfy
-# `abs(a - z * b) <= tol`, with the same tolerance for every pair, as for `EachApprox`.
-function Base.isapprox(A::AbstractArray{<:Number}, B::AbstractArray{<:Number}, a::UpToPhase)
+function Base.isapprox(A::AbstractArray, B::AbstractArray, a::UpToPhase)
     axes(A) == axes(B) || return false
     isempty(A) && return true
-    tol = _abstol(a, _maxabs_finite(A, B), _floattype(A, B))
-    ip = first(eachindex(B))
-    for i in eachindex(B)
-        abs(B[i]) > abs(B[ip]) && (ip = i)
-    end
-    z = cis(angle(A[ip]) - angle(B[ip]))
-    nans = get(a.kw, :nans, false)
-    for (x, y) in zip(A, B)
-        isapprox(x, z * y; atol = tol, rtol = 0, nans = nans) || return false
-    end
-    return true
-end
-
-# Arrays whose elements are not numbers
-function Base.isapprox(A::AbstractArray, B::AbstractArray, _app::UpToPhase)
-    axes(A) == axes(B) || return false
-    app = Approx(; _app.kw...)
-    seen_non_zero_flag = false
-    z = zero(eltype(A)) # TODO use promotion
-    for (a, b) in zip(A, B)
-        if iszero(a, app)
-            !iszero(b, app) && return false
-        elseif iszero(b, app)
-            !iszero(a, app) && return false
-        else
-            if !seen_non_zero_flag
-                z = a / b
-                isunitary(z, app) || return false
-                seen_non_zero_flag = true
-            else
-                isapprox(a, z * b, app) || return false
-            end
-        end
-    end
-    return true
+    return isapprox(A, _optimal_phase(A, B) .* B; a.kw...)
 end
