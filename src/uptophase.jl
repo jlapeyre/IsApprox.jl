@@ -69,7 +69,7 @@ function _isreal_uptophase(A, a::UpToPhase)
         abs(x) > abs(p) && (p = x)
     end
     r = cis(-angle(p))
-    ap = _approx(a)
+    ap = _scaled(a, A)
     return all(x -> isreal(r * x, ap), A)
 end
 
