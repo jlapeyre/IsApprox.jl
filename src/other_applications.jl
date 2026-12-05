@@ -68,13 +68,36 @@ function _isposdef(m::AbstractMatrix, approx_test::AbstractApprox, posdeffunc)
     # (unless a package such as GenericLinearAlgebra provides one).
     dense = m isa StridedMatrix ? m : Matrix(m)
     evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(dense))
-    return all(x -> posdeffunc(x, approx_test), evs)
+    eig_approx = _eigval_approx(approx_test, evs)
+    return all(x -> posdeffunc(x, eig_approx), evs)
+end
+
+## How eigenvalues are compared with zero
+##
+## An eigenvalue is not an element of the matrix, and comparing it with zero using a tolerance
+## relative to itself (the default, `rtol` only) would demand that it be exactly zero. But a
+## computed eigenvalue that is zero in exact arithmetic is typically of order `eps() * opnorm(m)`,
+## e.g. -1e-16, so `ispossemidef` would fail for ordinary singular positive semidefinite
+## matrices. Instead, an eigenvalue `λ` is approximately zero if
+## `abs(λ) <= max(atol, rtol * maximum(abs, evs))`, that is, relative to the largest
+## eigenvalue, which is the operator norm of the Hermitian matrix. `atol` and `rtol` are those of
+## `approx_test`, with the defaults of `isapprox`. This applies to `Approx` and `EachApprox`.
+## `Equal` compares the computed eigenvalues with zero exactly.
+_eigval_approx(approx_test::AbstractApprox, evs) = approx_test
+function _eigval_approx(approx_test::Union{Approx, EachApprox}, evs)
+    T = float(real(eltype(evs)))
+    scale = isempty(evs) ? zero(T) : maximum(abs, evs)
+    atol = get(approx_test.kw, :atol, 0)
+    rtol = get(approx_test.kw, :rtol, iszero(atol) ? sqrt(eps(T)) : zero(T))
+    return Approx(atol = max(atol, rtol * scale), rtol = 0)
 end
 
 """
     ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
 
-Return `true` if `m` is positive semidefinite.
+Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive or
+approximately zero. With `Approx` and `EachApprox`, "approximately zero" is relative to the
+largest eigenvalue: `abs(λ) <= max(atol, rtol * maximum(abs, eigenvalues))`.
 """
 function ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, ispossemidef)
@@ -86,6 +109,8 @@ end
 Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive and
 not approximately zero. So with a tolerance, a matrix with an eigenvalue within tolerance of
 zero, such as the zero matrix, is not positive definite; it is positive semidefinite.
+With `Approx` and `EachApprox`, "approximately zero" is relative to the largest eigenvalue, as
+for `ispossemidef`.
 """
 function isposdef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, isposdef)

@@ -1,5 +1,6 @@
 # Regression tests for bugs fixed after v2.0.2
 using SparseArrays: sparse
+using LinearAlgebra: I
 
 @testset "EachApprox, UpToPhase respect array shape" begin
     A = [1 2; 3 4]
@@ -356,4 +357,31 @@ end
     # The other relation, X * Y ≈ ω Y * X, is available through isapprox
     @test isapprox(X * Z, Z * X, U)
     @test commutes(2, 3, U)
+end
+
+@testset "isposdef, ispossemidef: eigenvalue tolerance relative to the largest eigenvalue" begin
+    v = [1.0, 2, 3]
+    L = [2.0 -1 -1; -1 2 -1; -1 -1 2]       # graph Laplacian, eigenvalues 0, 3, 3
+    Q = Matrix(LinearAlgebra.qr([1.0 2 0 1; 0 1 3 1; 2 0 1 0; 1 1 1 3]).Q)
+    D = Q * LinearAlgebra.Diagonal([3.0, 2, 1, 0]) * Q'
+    D = (D + D') / 2
+    for M in (v * v', L, D, [1.0 1; 1 1]), a in (Approx(), EachApprox(), UpToPhase())
+        # Computed zero eigenvalues are about -1e-16; they used to fail
+        @test ispossemidef(M, a)
+        @test !isposdef(M, a)
+    end
+    for a in (Approx(), EachApprox())
+        @test isposdef(L + 1e-3 * I, a)
+        @test !isposdef(L + 1e-12 * I, a)         # smallest eigenvalue tiny relative to 3
+        @test ispossemidef(L - 1e-12 * I, a)      # slightly negative, within tolerance
+        @test !ispossemidef(L - 1e-3 * I, a)
+        @test isposdef(1e-20 * [2.0 1; 1 2], a)   # scale invariant
+        @test ispossemidef(zeros(3, 3), a)
+        @test !isposdef(zeros(3, 3), a)
+    end
+    # atol and rtol are respected
+    @test !isposdef(L + 1e-5 * I, Approx(atol = 1e-3))
+    @test isposdef(L + 1e-5 * I, Approx(rtol = 1e-8))
+    @test ispossemidef(L - 1e-5 * I, Approx(atol = 1e-3))
+    @test !ispossemidef(L - 1e-5 * I, Approx(rtol = 1e-8))
 end
