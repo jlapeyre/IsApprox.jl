@@ -11,6 +11,22 @@ Dictionaries = "85a47980-9c8c-11e8-2b9f-f7ca1fa99fb4"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [compat]
+Aqua = "0.8"
 Dictionaries = "0.2, 0.3, 0.4"
-LinearAlgebra = ">= 0.0"
+LinearAlgebra = "<0.0.1, 1"
+OffsetArrays = "1"
+SparseArrays = "<0.0.1, 1"
+Test = "<0.0.1, 1"
 julia = "1"
+
+# Julia 1.0 and 1.1 do not read test/Project.toml; they take test
+# dependencies from [extras] and [targets]. Keep these in sync with
+# test/Project.toml.
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+OffsetArrays = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "OffsetArrays", "SparseArrays", "Test"]
