@@ -21,7 +21,14 @@ Design requirements of `IsApprox` are:
 
 ### Note: behavior changes in v3
 
-Some predicates give different results than in v2:
+`EachApprox` is removed, and some predicates give different results than in v2:
+
+* `EachApprox` is removed. Its element-wise comparison, with each pair of elements given its own
+  relative tolerance, demanded an exact zero wherever one element is zero, so, for example,
+  `isone(Q' * Q, EachApprox())` was `false` for an orthogonal `Q`. With a tolerance relative to
+  the largest element instead, it is comparison in the max-norm, which `Approx` already offers:
+  use `Approx(norm = x -> maximum(abs, x))`. To compare each pair of elements with its own
+  tolerance, as `EachApprox` did, use `all(isapprox.(A, B))`.
 
 * `istriu(A, k, approx)` and `isbanded(A, kl, ku, approx)` now use the same sign convention
   for `k` and `kl` as `LinearAlgebra.istriu` and `LinearAlgebra.isbanded`. In v2 the sign in
@@ -30,19 +37,13 @@ Some predicates give different results than in v2:
 
 * `isposdef(x, approx)` for `approx` other than `Equal()` now requires `x` (or each eigenvalue
   of a matrix) to be positive and not approximately zero. In v2 it was the same as
-  `ispossemidef`, so, for example, `isposdef(zeros(2, 2), EachApprox())` was `true`.
+  `ispossemidef`, so, for example, `isposdef(zeros(2, 2), Approx())` was `true`.
   The reasoning is given in comments in `src/other_applications.jl`.
 
-* With `Approx` and `EachApprox`, `isposdef` and `ispossemidef` of a matrix compare each
+* With `Approx`, `isposdef` and `ispossemidef` of a matrix compare each
   eigenvalue with zero relative to the largest eigenvalue. In v2 the comparison was relative to
   the eigenvalue itself, which demands an exact zero, so `ispossemidef` was `false` for ordinary
   singular positive semidefinite matrices, such as the outer product `v * v'`.
-
-* `EachApprox` compares every pair of elements with the same tolerance, `max(atol, rtol * S)`,
-  where `S` is the largest absolute value of the elements. In v2 each pair had its own
-  tolerance, `rtol * max(abs(x), abs(y))`, which demands an exact zero where one element is
-  zero. So, for example, `isone(Q' * Q, EachApprox())` was `false` for an orthogonal `Q`, while
-  `isunitary(Q, EachApprox())` was `true`.
 
 * With `Approx`, `istriu`, `istril`, `isbanded`, `isdiag`, `isreal` (of arrays) and
   `isprobdist` compare in norm, as `ishermitian`, `isone` and `iszero` do. For example,
@@ -88,7 +89,7 @@ Quantum information packages, on the other hand, might want to know if a matrix 
 approximately (or exactly) Hermitian. Furthermore, many functions that check whether a
 property (approximately) holds are interdependent. For example, `isdiag` calls functions
 that eventually call `iszero`, and `isposdef` calls `ishermitian`. One might also want to
-check approximate equality in norm, or element-wise, and to specify a tolerance and have it
+check approximate equality in one norm or another, and to specify a tolerance and have it
 propagate. In practice, packages tend to reimplement tests in ways that do not satisfy all
 these criteria and fail to be composable.
 
@@ -110,14 +111,14 @@ then be somewhat decoupled from the specification of closeness. Furthermore, a s
 simple collection of closeness measures should be adequate for the vast majority of use
 cases.
 
-Four subtypes of `AbstractApprox` are included:
+Three subtypes of `AbstractApprox` are included:
 
 * `Equal()`: exact equality.
 * `Approx(; kws...)`: closeness as defined by `isapprox(x, y; kws...)`. For arrays, this
-  compares in norm.
-* `EachApprox(; kws...)`: element-wise closeness. Each pair of elements must agree within
-  `max(atol, rtol * S)`, where `S` is the largest absolute value of the elements; that is,
-  `isapprox` with the max-norm. Comparison stops at the first pair that fails.
+  compares in norm, by default the Frobenius norm. Pass `norm` to use another, for example
+  `Approx(norm = x -> maximum(abs, x))` to require every element to be within the tolerance.
+  (`norm` applies to the difference `x - y` on every Julia version, although `isapprox` in
+  Julia 1.13 applies it only to `x` and `y`.)
 * `UpToPhase(; kws...)`: closeness up to a single global phase, a number whose absolute value
   is one. `P(A, UpToPhase())` is true if `P` holds for `e^{iθ} A` for some θ.
   `isapprox(A, B, UpToPhase(; kws...))` is `isapprox(A, z * B; kws...)`, where `z` is the phase
@@ -141,16 +142,14 @@ Consider `ishermitian`.
   ishermitian(A, Approx(; kws...)) == isapprox(A, adjoint(A); kws...)
   ```
 
-* `ishermitian(A, EachApprox(; kws...))` tests each pair of elements. If `A` is not close to
-  Hermitian, this test can be faster than `Approx`, because it may return after testing only a
-  few pairs, and it allocates no temporary array. (It does read every element once, to find the
-  scale for the tolerance.)
+* `ishermitian(A, UpToPhase(; kws...))` is true if `e^{iθ} A` is Hermitian, in the sense of
+  `Approx(; kws...)`, for some θ.
 
 ## API
 
 ### `AbstractApprox`
 
-`AbstractApprox`, `Equal`, `Approx`, `EachApprox`, and `UpToPhase` are exported.
+`AbstractApprox`, `Equal`, `Approx`, and `UpToPhase` are exported.
 
 ### `isapprox`
 
@@ -171,7 +170,7 @@ names in `Base`, and some are closely related to those.
  -->
 <!--  LocalWords:  isposdef ishermitian reimplement QuantumInfo
  -->
-<!--  LocalWords:  QuantumInformation Yao positivity subtypes AbstractApprox EachApprox
+<!--  LocalWords:  QuantumInformation Yao positivity subtypes AbstractApprox
  -->
 <!--  LocalWords:  kws julia adjoint isunitary
  -->
