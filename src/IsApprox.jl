@@ -19,6 +19,7 @@ include("core.jl")
 include("base_applications.jl")
 include("other_applications.jl")
 include("uptophase.jl")
+include("uniformscaling.jl")
 
 using PrecompileTools: @setup_workload, @compile_workload
 include("precompile.jl")
