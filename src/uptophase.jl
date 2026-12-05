@@ -104,7 +104,7 @@ end
 ## isprobdist
 
 function isprobdist(itr, a::UpToPhase)
-    vals = itr isa AbstractDict ? collect(values(itr)) : collect(itr)
+    vals = _values_vector(itr)
     isempty(vals) && return false
     r = cis(-angle(sum(vals)))
     return isprobdist(r .* vals, _eachapprox(a))

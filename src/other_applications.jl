@@ -87,10 +87,20 @@ _eigval_approx(approx_test::AbstractApprox, evs) = approx_test
 function _eigval_approx(approx_test::Union{Approx, EachApprox}, evs)
     T = float(real(eltype(evs)))
     scale = isempty(evs) ? zero(T) : maximum(abs, evs)
+    return Approx(atol = _abstol(approx_test, scale, T), rtol = 0)
+end
+
+# The absolute tolerance `max(atol, rtol * scale)` that `isapprox(x, y; atol, rtol)` uses
+# when `scale` is `max(norm(x), norm(y))`, with the defaults of `isapprox`.
+function _abstol(approx_test::Union{Approx, EachApprox}, scale, ::Type{T}) where {T}
     atol = get(approx_test.kw, :atol, 0)
     rtol = get(approx_test.kw, :rtol, iszero(atol) ? sqrt(eps(T)) : zero(T))
-    return Approx(atol = max(atol, rtol * scale), rtol = 0)
+    return max(atol, rtol * scale)
 end
+
+# Values of a collection, as a vector with a concrete element type if possible
+_values_vector(itr) = [x for x in itr]
+_values_vector(d::AbstractDict) = [x for x in values(d)]
 
 """
     ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
@@ -300,10 +310,25 @@ _all_possemidef(d::AbstractDict, approx_test) = _all_possemidef(values(d), appro
     isprobdist(itr, approx_test=Equal())
 
 Return `true` if the items in `itr` form a probability distribution, that is
-sum to one and are non-negative.
+sum to one and are non-negative. With `Approx`, the comparison is in norm: the negative part of
+the items must be small relative to their norm.
 If `itr` is a dictionary, `values(itr)` is tested.
 """
 isprobdist(itr, approx_test = Equal()) = isnormalized(itr, approx_test) && _all_possemidef(itr, approx_test)
+
+## With `Approx`, compare in norm: the values must be close to real, sum to approximately one,
+## and their negative part must be small relative to the norm of the values. Testing each
+## value with `ispossemidef(x, Approx())` would demand that a small negative value, such as a
+## rounding error of -1e-17, be exactly zero.
+function isprobdist(itr, approx_test::Approx)
+    vals = _values_vector(itr)
+    isempty(vals) && return false
+    isnormalized(vals, approx_test) && isreal(vals, approx_test) || return false
+    rvals = real.(vals)
+    T = float(eltype(rvals))
+    negpart = LinearAlgebra.norm(min.(rvals, zero(eltype(rvals))))
+    return negpart <= _abstol(approx_test, LinearAlgebra.norm(rvals), T)
+end
 
 # Some of the following from QuantumInfo.jl
 # might be implemented here:

@@ -417,3 +417,24 @@ end
     @test_throws ArgumentError IsApprox.istriu(O, 0, a)
     @test_throws ArgumentError isdiag(O, a)
 end
+
+@testset "isprobdist with Approx compares in norm" begin
+    a = Approx()
+    # Rounding errors: tiny negative entries used to fail
+    @test isprobdist([0.5, 0.5, -1e-17], a)
+    @test isprobdist(Any[0.5, 0.5, -1e-17], a)
+    @test isprobdist(Dict(:a => 0.5, :b => 0.5, :c => -1e-17), a)
+    @test isprobdist([0.5 + 1e-17im, 0.5], a)
+    @test !isprobdist([0.5, 0.5, -1e-17], Equal())
+    @test !isprobdist([0.5, 0.5, -1e-17], EachApprox())
+    # Not small relative to the norm
+    @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], a)
+    @test !isprobdist([1.5, -0.5], a)
+    @test !isprobdist([0.5 + 1e-3im, 0.5], a)
+    @test !isprobdist(Float64[], a)
+    # atol
+    @test isprobdist([0.5, 0.5 + 1e-7, -1e-7], Approx(atol = 1e-6))
+    @test !isprobdist([0.5, 0.5 + 1e-5, -1e-5], Approx(atol = 1e-6))
+    @test isprobdist([0.25, 0.75], a)
+    @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]), a)
+end
