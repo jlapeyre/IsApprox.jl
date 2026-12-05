@@ -8,7 +8,11 @@
 ### How this works out for each predicate:
 ###
 ### - Predicates unchanged by a phase: `iszero`, `isdiag`, `istriu`, `istril`, `isbanded`,
-###   `issymmetric` (`e^{iθ}S` is symmetric iff `S` is), `isunitary`, `isnormal`.
+###   `issymmetric` (`e^{iθ}S` is symmetric iff `S` is), `isunitary`, `isnormal`,
+###   `commutes`, `anticommutes`. Phases on `X` and `Y` are scalars, which factor out of
+###   `X * Y` and `Y * X`, so `commutes(X, Y, UpToPhase())` is ordinary commutation. (Note that
+###   "`X * Y ≈ ω Y * X` for some phase ω" is a different relation; it holds, for example, for
+###   anticommuting matrices. Test it with `isapprox(X * Y, Y * X, UpToPhase())`.)
 ###   These compare element-wise, like `EachApprox(; kw...)`.
 ### - `isone(A)`: `A ≈ e^{iθ} I`.
 ### - `ishermitian(A)`: `A ≈ e^{iφ} A'`. (If `A = e^{iθ} H` with `H` Hermitian, then
@@ -72,6 +76,11 @@ end
 ## isunitary: unchanged by a phase
 
 isunitary(m::AbstractMatrix, a::UpToPhase) = isunitary(m, _eachapprox(a))
+
+## commutes, anticommutes: unchanged by a phase
+
+commutes(X, Y, a::UpToPhase) = commutes(X, Y, _eachapprox(a))
+anticommutes(X, Y, a::UpToPhase) = anticommutes(X, Y, _eachapprox(a))
 
 ## isinvolution
 
