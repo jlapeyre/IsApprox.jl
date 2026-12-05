@@ -8,9 +8,10 @@ import LinearAlgebra: isposdef
 ispossemidef(x) = ispossemidef(x, Equal())
 
 """
-    ispossemidef(x::Number, approx_test::AbstractApprox)
+    ispossemidef(x::Real, approx_test::AbstractApprox)
 
-Return `true` if `x` is (approximately) non-negative.
+Return `true` if `x` is positive or approximately zero according to `approx_test`.
+See the comments above `isposdef` for how the two differ.
 """
 function ispossemidef(x::Real, approx_test::AbstractApprox)
     return x > zero(x) || iszero(x, approx_test)
@@ -29,15 +30,31 @@ function isposdef(z::Complex, approx_test::AbstractApprox)
     return _isposdef(z, approx_test, isposdef)
 end
 
-"""
-    isposdef(x::Number, approx_test::AbstractApprox)
+## Why `isposdef` with a tolerance means "clearly positive"
+##
+## Elsewhere in this package, "approximately P" means "within tolerance of something with
+## property P". Read that way, "approximately positive definite" collapses to "approximately
+## positive semidefinite": positive definite matrices form an open set whose closure is the
+## positive semidefinite matrices, so every PSD matrix, even zero, is arbitrarily close to a PD
+## one (e.g. `0 + ε*I`). Before v3, `isposdef` was defined like that and was identical to
+## `ispossemidef` for every approx type except `Equal`. Then `isposdef(zeros(2, 2), EachApprox())`
+## was `true`, while `isposdef(0.0, Equal())` was `false`.
+##
+## That reading makes `isposdef` redundant and answers a question nobody asks. In numerical
+## work the question is whether `x` is positive beyond doubt: an eigenvalue indistinguishable
+## from zero (within tolerance) means the matrix may be singular, so it is not reported as
+## positive definite. So `isposdef` requires `x > 0` and `x` not approximately zero, while
+## `ispossemidef` requires `x > 0` or `x` approximately zero. The two are complementary: a
+## value that is positive but within tolerance of zero is semidefinite, not definite.
+## With `Equal`, this is the ordinary `x > 0`.
 
-Return `true` if `x` is approximately greater than zero.
 """
-isposdef(x::Real, ::Equal) = x > zero(x)
-#isposdef(x::Number) = isposdef(x, Equal())
-## For methods other than `Equal`, x can be zero or negative
-isposdef(x::Number, approx_test::AbstractApprox) = ispossemidef(x, approx_test)
+    isposdef(x::Real, approx_test::AbstractApprox)
+
+Return `true` if `x` is positive and not approximately zero according to `approx_test`.
+Compare `ispossemidef`, which is `true` if `x` is positive or approximately zero.
+"""
+isposdef(x::Real, approx_test::AbstractApprox) = x > zero(x) && !iszero(x, approx_test)
 
 ## For both positive definite and positive semidefinite
 function _isposdef(m::AbstractMatrix, approx_test::AbstractApprox, posdeffunc)
@@ -58,7 +75,9 @@ end
 """
     isposdef(m::AbstractMatrix, approx_test::AbstractApprox)
 
-Return `true` if `m` is positive definite.
+Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive and
+not approximately zero. So with a tolerance, a matrix with an eigenvalue within tolerance of
+zero, such as the zero matrix, is not positive definite; it is positive semidefinite.
 """
 function isposdef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, isposdef)
