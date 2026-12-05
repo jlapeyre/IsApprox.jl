@@ -36,7 +36,7 @@ Some predicates give different results than in v2:
 * With `Approx` and `EachApprox`, `isposdef` and `ispossemidef` of a matrix compare each
   eigenvalue with zero relative to the largest eigenvalue. In v2 the comparison was relative to
   the eigenvalue itself, which demands an exact zero, so `ispossemidef` was `false` for ordinary
-  singular positive semidefinite matrices, such as `v * v'`.
+  singular positive semidefinite matrices, such as the outer product `v * v'`.
 
 * `EachApprox` compares every pair of elements with the same tolerance, `max(atol, rtol * S)`,
   where `S` is the largest absolute value of the elements. In v2 each pair had its own
