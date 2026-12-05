@@ -90,14 +90,6 @@ function _eigval_approx(approx_test::Union{Approx, EachApprox}, evs)
     return Approx(atol = _abstol(approx_test, scale, T), rtol = 0)
 end
 
-# The absolute tolerance `max(atol, rtol * scale)` that `isapprox(x, y; atol, rtol)` uses
-# when `scale` is `max(norm(x), norm(y))`, with the defaults of `isapprox`.
-function _abstol(approx_test::Union{Approx, EachApprox}, scale, ::Type{T}) where {T}
-    atol = get(approx_test.kw, :atol, 0)
-    rtol = get(approx_test.kw, :rtol, iszero(atol) ? sqrt(eps(T)) : zero(T))
-    return max(atol, rtol * scale)
-end
-
 # Values of a collection, as a vector with a concrete element type if possible
 _values_vector(itr) = [x for x in itr]
 _values_vector(d::AbstractDict) = [x for x in values(d)]
@@ -150,18 +142,34 @@ isposdef(A::AbstractMatrix, ::Equal) =
 ## `approx_test` is `Equal` or `EachApprox`.
 
 
-@views function _isunitary(m::AbstractMatrix, approx_test::AbstractApprox, dotf::F1, transposef::F2) where {F1, F2}
+## Compare the entries of `m' * m`, the dot products of the columns of `m`, with those of the
+## identity, one at a time, without computing `m' * m`.
+@views function _isunitary(m::AbstractMatrix, approx_test::AbstractApprox)
+    approx_test = _unitary_tol(approx_test, m)
     _one = one(eltype(m))
-    rowinds = axes(m)[2]
-    for i in rowinds
+    _zero = zero(eltype(m))
+    cols = axes(m, 2)
+    for i in cols
         vi = view(m, :, i)
-        ti = view(transposef(m), :, i)
-        isapprox(dotf(vi, ti), _one, approx_test) || return false
-        for j in (i + 1):last(rowinds)
-            isapprox(dotf(vi, view(transposef(m), :, j)) + _one, _one, approx_test) || return false
+        isapprox(LinearAlgebra.dot(vi, vi), _one, approx_test) || return false
+        for j in (i + 1):last(cols)
+            isapprox(LinearAlgebra.dot(vi, view(m, :, j)), _zero, approx_test) || return false
         end
     end
     return true
+end
+
+## The tolerance for `EachApprox` is relative to the largest entry of `m' * m` and of the
+## identity. By the Cauchy-Schwarz inequality, the largest entry of `m' * m` is on its diagonal,
+## the largest squared norm of a column, so it is found without computing `m' * m`.
+_unitary_tol(approx_test::AbstractApprox, m) = approx_test
+function _unitary_tol(approx_test::EachApprox, m::AbstractMatrix{<:Number})
+    T = _floattype(m)
+    scale = one(T)
+    for j in axes(m, 2)
+        scale = max(scale, sum(abs2, view(m, :, j)))
+    end
+    return Approx(atol = _abstol(approx_test, scale, T), rtol = 0)
 end
 
 """
@@ -179,7 +187,6 @@ function isunitary(m::AbstractMatrix, approx_test::Approx)
     return isapprox(m' * m, LinearAlgebra.I, approx_test)
 end
 
-_identity(x) = x
 """
     isunitary(m::AbstractMatrix, approx_test::AbstractApprox)
 
@@ -187,7 +194,7 @@ Return `true` if `m` is unitary. If `m` is real, this tests orthogonality.
 """
 function isunitary(m::AbstractMatrix, approx_test::AbstractApprox)
     axes(m, 1) == axes(m, 2) || return false
-    return _isunitary(m, approx_test, LinearAlgebra.dot, _identity)
+    return _isunitary(m, approx_test)
 end
 
 # abs2 is much faster, but we would need to use sqrt to adjust the tolerance, thus losing any advantage.
@@ -224,6 +231,10 @@ function isinvolution(m::AbstractMatrix, approx::AbstractApprox)
     end
     return true
 end
+
+## With `EachApprox`, the tolerance depends on the largest entry of `m * m`, so compute it.
+isinvolution(m::AbstractMatrix, approx_test::EachApprox) =
+    _require_one_based_indexing(m) && _issquare(m) && isone(m * m, approx_test)
 
 function isinvolution(m::AbstractMatrix, approx_test::Approx)
     _require_one_based_indexing(m)
@@ -320,6 +331,16 @@ isprobdist(itr, approx_test = Equal()) = isnormalized(itr, approx_test) && _all_
 ## and their negative part must be small relative to the norm of the values. Testing each
 ## value with `ispossemidef(x, Approx())` would demand that a small negative value, such as a
 ## rounding error of -1e-17, be exactly zero.
+## With `EachApprox`, a negative value must be within `max(atol, rtol * S)` of zero, where `S` is
+## the largest absolute value, as for `EachApprox` generally.
+function isprobdist(itr, approx_test::EachApprox)
+    vals = _values_vector(itr)
+    isempty(vals) && return false
+    isnormalized(vals, approx_test) || return false
+    tol = _scaled(approx_test, vals)
+    return all(x -> ispossemidef(x, tol), vals)
+end
+
 function isprobdist(itr, approx_test::Approx)
     vals = _values_vector(itr)
     isempty(vals) && return false

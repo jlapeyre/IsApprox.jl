@@ -63,17 +63,19 @@ end
     @test issymmetric(R, Approx())
     @test issymmetric(C, Approx())
     @test ishermitian(C, Approx())
-    @test !issymmetric(C, EachApprox())
+    @test issymmetric(C, EachApprox())    # tolerance relative to the largest element (v3)
     @test !issymmetric(C, Equal())
 
     S = Symmetric(ComplexF64[1e6 1e-9im; 1e-9im 1.0])
     @test ishermitian(S, Approx())
-    @test !ishermitian(S, EachApprox())
+    @test ishermitian(S, EachApprox())
+    @test !ishermitian(S, Equal())
     @test !ishermitian(Symmetric(ComplexF64[1 1im; 1im 1]), Approx())
 
     H = Hermitian(ComplexF64[1e6 1e-9im; -1e-9im 1.0])
     @test issymmetric(H, Approx())
-    @test !issymmetric(H, EachApprox())
+    @test issymmetric(H, EachApprox())
+    @test !issymmetric(H, Equal())
     @test !issymmetric(Hermitian(ComplexF64[1 1im; -1im 1]), Approx())
 
     @test issymmetric(Symmetric(rand(3, 3)), Approx())
@@ -195,8 +197,9 @@ end
     for a in (Equal(), EachApprox())
         @test isunitary(OI, a)
         @test !isunitary(O, a)
-        @test isinvolution(OI, a)
     end
+    @test isinvolution(OI, Equal())
+    @test_throws ArgumentError isinvolution(OI, EachApprox())  # computes m * m (v3)
     @test commutes(2, 3)
     @test anticommutes([0 1; 1 0], [1 0; 0 -1])
 end
@@ -408,10 +411,12 @@ end
     # atol
     @test isdiag([1.0 1e-7; 0 1], Approx(atol = 1e-6))
     @test !isdiag([1.0 1e-5; 0 1], Approx(atol = 1e-6))
-    # Element-wise approx types are unchanged: zero must be within atol
-    @test !isdiag([1.0 1e-17; 0 1], EachApprox())
-    @test isdiag([1.0 1e-17; 0 1], EachApprox(atol = 1e-12))
-    @test !isreal([1, 1e-17im], EachApprox())
+    # EachApprox: tolerance relative to the largest element (v3); Equal is exact
+    @test isdiag([1.0 1e-17; 0 1], EachApprox())
+    @test !isdiag([1.0 1e-3; 0 1], EachApprox())
+    @test !isdiag([1.0 1e-17; 0 1], Equal())
+    @test isreal([1, 1e-17im], EachApprox())
+    @test !isreal([1, 1e-17im], Equal())
     # Offset arrays are rejected, as for the other approx types
     O = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
     @test_throws ArgumentError IsApprox.istriu(O, 0, a)
@@ -426,7 +431,8 @@ end
     @test isprobdist(Dict(:a => 0.5, :b => 0.5, :c => -1e-17), a)
     @test isprobdist([0.5 + 1e-17im, 0.5], a)
     @test !isprobdist([0.5, 0.5, -1e-17], Equal())
-    @test !isprobdist([0.5, 0.5, -1e-17], EachApprox())
+    @test isprobdist([0.5, 0.5, -1e-17], EachApprox())   # relative to the largest value (v3)
+    @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], EachApprox())
     # Not small relative to the norm
     @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], a)
     @test !isprobdist([1.5, -0.5], a)
@@ -437,4 +443,52 @@ end
     @test !isprobdist([0.5, 0.5 + 1e-5, -1e-5], Approx(atol = 1e-6))
     @test isprobdist([0.25, 0.75], a)
     @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]), a)
+end
+
+@testset "EachApprox: one tolerance, relative to the largest element (v3)" begin
+    Q = Matrix(LinearAlgebra.qr([1.0 2 0; 0 1 3; 2 0 1]).Q)
+    v = LinearAlgebra.normalize([1.0, 2, 3])
+    H = I - 2 * v * v'     # Householder reflection: orthogonal, symmetric, involution
+    P = v * v'             # projector
+    a = EachApprox()
+    # These used to disagree: rounding errors such as 5e-16 were compared with exact zeros
+    @test isunitary(Q, a)
+    @test isone(Q' * Q, a)
+    @test isinvolution(H, a)
+    @test isunitary(H, a)
+    @test IsApprox.isnormal(Q, a)
+    @test isidempotent(P, a)
+    @test ishermitian(H, a)
+    @test isdiag(Q' * Q, a)
+    @test iszero(Q' * Q - I, Approx(atol = 1e-14)) == iszero(Q' * Q - I, EachApprox(atol = 1e-14))
+    # Real differences are still detected
+    @test !isunitary(Q + [0 0 0; 0 0 1e-3; 0 0 0], a)
+    @test !isinvolution(H + [0 1e-3 0; 0 0 0; 0 0 0], a)
+    @test !isone([1.0 1e-3; 0 1], a)
+    # Equal is exact
+    @test !isunitary([1.0 1e-17; 0 1], Equal())
+    @test isunitary([1.0 0; 0 1], Equal())
+    @test !isone(Q' * Q, Equal())
+
+    # Same as isapprox with the max-norm
+    maxnorm(x) = isempty(x) ? 0.0 : maximum(abs, x)
+    for (x, y) in (([1.0, 2.0], [1.0, 2.0 + 1e-9]), ([1.0, 5e-16], [1.0, 0.0]), ([1e6, 1.0], [1e6, 1.1]),
+                   ([1e9, 1.0], [1e9, 1.1]), ([1.0, 1e-3], [1.0, 0.0]), (zeros(3), zeros(3)),
+                   ([1.0 2; 3 4], [1.0 2; 3 4 + 1e-12]))
+        for kw in (NamedTuple(), (atol = 1e-6,), (rtol = 1e-3,), (atol = 1e-20, rtol = 0))
+            @test isapprox(x, y, EachApprox(; kw...)) == isapprox(x, y; norm = maxnorm, kw...)
+        end
+    end
+    # Non-finite elements
+    @test isapprox([Inf, 1.0], [Inf, 1.0], a)
+    @test !isapprox([Inf, 1.0], [1.0, 1.0], a)
+    @test !isapprox([NaN, 1.0], [NaN, 1.0], a)
+    @test isapprox([NaN, 1.0], [NaN, 1.0], EachApprox(nans = true))
+    # Arrays of arrays: element-wise, each pair with its own tolerance
+    @test isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.0 + 1e-12], [3.0]], a)
+
+    # UpToPhase uses the same tolerance
+    @test isapprox([1.0, 5e-16], [-1.0, 0.0], UpToPhase())
+    @test !isapprox([1.0, 1e-3], [-1.0, 0.0], UpToPhase())
+    @test isreal(cis(0.3) .* [1.0, 2.0 + 1e-17im], UpToPhase())
 end
