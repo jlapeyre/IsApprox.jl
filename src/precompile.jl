@@ -5,7 +5,7 @@
     @compile_workload begin
         for T in (Float64, Float32)
             for m in (rand(T, 4, 4), rand(Complex{T}, 2, 2))
-                for approx in (Equal(), Approx(), EachApprox())
+                for approx in (Equal(), Approx(), UpToPhase())
                     IsApprox.isposdef(m, approx)
                     IsApprox.ispossemidef(m, approx)
                     IsApprox.ishermitian(m, approx)

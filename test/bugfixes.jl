@@ -2,10 +2,10 @@
 using SparseArrays: sparse
 using LinearAlgebra: I
 
-@testset "EachApprox, UpToPhase respect array shape" begin
+@testset "UpToPhase respects array shape" begin
     A = [1 2; 3 4]
     v = vec(A)
-    for a in (EachApprox(), UpToPhase())
+    for a in (UpToPhase(),)
         @test !isapprox(A, v, a)
         @test !isapprox(reshape(1:6, 2, 3), reshape(1:6, 3, 2), a)
         @test isapprox(A, copy(A), a)
@@ -14,7 +14,7 @@ end
 
 @testset "Non-square matrices are false, not an error" begin
     N = rand(2, 3)
-    for a in (Equal(), Approx(), EachApprox())
+    for a in (Equal(), Approx())
         @test !ishermitian(N, a)
         @test !issymmetric(N, a)
         @test !isone(N, a)
@@ -32,7 +32,7 @@ end
 end
 
 @testset "isinteger of non-finite values is false" begin
-    for a in (Equal(), Approx(), EachApprox(), UpToPhase())
+    for a in (Equal(), Approx(), UpToPhase())
         for x in (Inf, -Inf, NaN, Inf32, BigFloat(Inf))
             @test !isinteger(x, a)
         end
@@ -48,7 +48,13 @@ end
     @test !iszero([8e-7, 8e-7], a)
     @test !iszero([8e-7 8e-7], a)
     @test !iszero(view([8e-7, 8e-7, 1.0], 1:2), a)
-    @test iszero([8e-7, 8e-7], EachApprox(atol = 1e-6))
+    # The keyword `norm` applies to the difference too, on every Julia version (not on 1.13's
+    # `isapprox`)
+    maxnorm(x) = maximum(abs, x)
+    @test iszero([8e-7, 8e-7], Approx(atol = 1e-6, norm = maxnorm))
+    @test isapprox([1.0, 1.0], [1.0, 1.0 + 1e-7], Approx(atol = 2e-7, norm = maxnorm))
+    @test !isapprox([1.0, 1.0], [1.0, 1.0 + 3e-7], Approx(atol = 2e-7, norm = maxnorm))
+    @test isapprox(1.0, 1.0 + 1e-12, Approx(norm = maxnorm))
     @test iszero([1e-7, 1e-7], a)
     @test iszero(zeros(3), Approx())
     @test !iszero([1e-7, 0.0], Approx())
@@ -63,18 +69,18 @@ end
     @test issymmetric(R, Approx())
     @test issymmetric(C, Approx())
     @test ishermitian(C, Approx())
-    @test issymmetric(C, EachApprox())    # tolerance relative to the largest element (v3)
+    @test issymmetric(C, Approx())    # tolerance relative to the largest element (v3)
     @test !issymmetric(C, Equal())
 
     S = Symmetric(ComplexF64[1e6 1e-9im; 1e-9im 1.0])
     @test ishermitian(S, Approx())
-    @test ishermitian(S, EachApprox())
+    @test ishermitian(S, Approx())
     @test !ishermitian(S, Equal())
     @test !ishermitian(Symmetric(ComplexF64[1 1im; 1im 1]), Approx())
 
     H = Hermitian(ComplexF64[1e6 1e-9im; -1e-9im 1.0])
     @test issymmetric(H, Approx())
-    @test issymmetric(H, EachApprox())
+    @test issymmetric(H, Approx())
     @test !issymmetric(H, Equal())
     @test !issymmetric(Hermitian(ComplexF64[1 1im; -1im 1]), Approx())
 
@@ -100,7 +106,7 @@ end
         for k in -6:6
             @test IsApprox.istriu(A, k, Equal()) == LinearAlgebra.istriu(A, k)
             @test IsApprox.istril(A, k, Equal()) == LinearAlgebra.istril(A, k)
-            @test IsApprox.istriu(A, k, EachApprox()) == LinearAlgebra.istriu(A, k)
+            @test IsApprox.istriu(A, k, Approx()) == LinearAlgebra.istriu(A, k)
             @test IsApprox.istril(A, k, Approx()) == LinearAlgebra.istril(A, k)
         end
         for kl in -4:2, ku in -2:4
@@ -113,7 +119,7 @@ end
 end
 
 @testset "isposdef with tolerance means clearly positive (v3)" begin
-    for a in (Equal(), Approx(), EachApprox(), Approx(atol = 1e-8), EachApprox(atol = 1e-8))
+    for a in (Equal(), Approx(), Approx(atol = 1e-8))
         @test !isposdef(zeros(2, 2), a)
         @test ispossemidef(zeros(2, 2), a)
         @test !isposdef(0.0, a)
@@ -127,8 +133,8 @@ end
     @test !isposdef(1e-10, Approx(atol = 1e-8))
     @test ispossemidef(1e-10, Approx(atol = 1e-8))
     @test isposdef(1e-10, Equal())
-    @test !isposdef([1.0 0.0; 0.0 1e-12], EachApprox(atol = 1e-8))
-    @test ispossemidef([1.0 0.0; 0.0 1e-12], EachApprox(atol = 1e-8))
+    @test !isposdef([1.0 0.0; 0.0 1e-12], Approx(atol = 1e-8))
+    @test ispossemidef([1.0 0.0; 0.0 1e-12], Approx(atol = 1e-8))
     # Complex scalars: imaginary part must be approximately zero
     @test isposdef(1 + 1e-12im, Approx(atol = 1e-10))
     @test !isposdef(1e-12 + 0im, Approx(atol = 1e-10))
@@ -137,7 +143,7 @@ end
 
 @testset "isinteger compares with the nearest integer" begin
     # Used trunc, so values just below an integer compared with the wrong integer.
-    for a in (Approx(), EachApprox())
+    for a in (Approx(),)
         @test isinteger(1 - 1e-12, a)
         @test isinteger(1 + 1e-12, a)
         @test isinteger(-1 + 1e-12, a)
@@ -179,7 +185,7 @@ end
     # product can crash Julia).
     @test_throws ArgumentError isunitary(OI, Approx())
     @test_throws ArgumentError isinvolution(OI, Approx())
-    for a in (Equal(), Approx(), EachApprox())
+    for a in (Equal(), Approx())
         @test_throws ArgumentError isidempotent(OI, a)
         @test_throws ArgumentError IsApprox.isnormal(OI, a)
         @test_throws ArgumentError commutes(OI, OI, a)
@@ -194,19 +200,16 @@ end
         @test issymmetric(O, a)
         @test !ishermitian(OffsetArray([2.0 1; 0 2], 0:1, 0:1), a)
     end
-    for a in (Equal(), EachApprox())
-        @test isunitary(OI, a)
-        @test !isunitary(O, a)
-    end
+    @test isunitary(OI, Equal())
+    @test !isunitary(O, Equal())
     @test isinvolution(OI, Equal())
-    @test_throws ArgumentError isinvolution(OI, EachApprox())  # computes m * m (v3)
     @test commutes(2, 3)
     @test anticommutes([0 1; 1 0], [1 0; 0 -1])
 end
 
 @testset "isposdef, ispossemidef for non-strided matrices" begin
     S = sparse([2.0 1; 1 2])
-    for a in (Approx(), EachApprox())
+    for a in (Approx(),)
         @test isposdef(S, a)
         @test ispossemidef(S, a)
         @test !isposdef(sparse([1.0 0; 0 0]), a)
@@ -222,7 +225,7 @@ end
 
 @testset "Scalar methods for isinvolution, isidempotent, isnormal" begin
     # Scalars behave like 1x1 matrices
-    for a in (Equal(), Approx(), EachApprox())
+    for a in (Equal(), Approx())
         @test IsApprox.isnormal(2.0, a)
         @test IsApprox.isnormal(1 + 2im, a)
         @test isinvolution(1.0, a)
@@ -243,7 +246,7 @@ end
     @test IsApprox.isnormal(1.0)
     @test isinvolution(1 + 1e-12, Approx())
     @test !isinvolution(1 + 1e-12, Equal())
-    @test isidempotent(1 + 1e-12, EachApprox())
+    @test isidempotent(1 + 1e-12, Approx())
     @test isinvolution(1im, UpToPhase())   # -1 is one up to a phase
 end
 
@@ -327,7 +330,7 @@ end
     end
     # If A has the property, then so does e^{iθ} A up to phase
     for A in mats, f in preds
-        if f(A, EachApprox(atol = 1e-12))
+        if f(A, Approx(atol = 1e-12))
             @test f(cis(1.1) * A, U)
         end
     end
@@ -335,7 +338,7 @@ end
 
 @testset "ispossemidef of complex scalars: imaginary part relative to modulus" begin
     @test ispossemidef(0.25 + 1e-17im, Approx())
-    @test isposdef(0.25 + 1e-17im, EachApprox())
+    @test isposdef(0.25 + 1e-17im, Approx())
     @test !ispossemidef(0.25 + 1e-3im, Approx())
     @test !ispossemidef(0.25 + 1e-17im, Equal())
     @test ispossemidef(1 + 1e-12im, Approx(atol = 1e-10))
@@ -368,12 +371,12 @@ end
     Q = Matrix(LinearAlgebra.qr([1.0 2 0 1; 0 1 3 1; 2 0 1 0; 1 1 1 3]).Q)
     D = Q * LinearAlgebra.Diagonal([3.0, 2, 1, 0]) * Q'
     D = (D + D') / 2
-    for M in (v * v', L, D, [1.0 1; 1 1]), a in (Approx(), EachApprox(), UpToPhase())
+    for M in (v * v', L, D, [1.0 1; 1 1]), a in (Approx(), UpToPhase())
         # Computed zero eigenvalues are about -1e-16; they used to fail
         @test ispossemidef(M, a)
         @test !isposdef(M, a)
     end
-    for a in (Approx(), EachApprox())
+    for a in (Approx(),)
         @test isposdef(L + 1e-3 * I, a)
         @test !isposdef(L + 1e-12 * I, a)         # smallest eigenvalue tiny relative to 3
         @test ispossemidef(L - 1e-12 * I, a)      # slightly negative, within tolerance
@@ -411,11 +414,11 @@ end
     # atol
     @test isdiag([1.0 1e-7; 0 1], Approx(atol = 1e-6))
     @test !isdiag([1.0 1e-5; 0 1], Approx(atol = 1e-6))
-    # EachApprox: tolerance relative to the largest element (v3); Equal is exact
-    @test isdiag([1.0 1e-17; 0 1], EachApprox())
-    @test !isdiag([1.0 1e-3; 0 1], EachApprox())
+    # Approx: tolerance relative to the largest element (v3); Equal is exact
+    @test isdiag([1.0 1e-17; 0 1], Approx())
+    @test !isdiag([1.0 1e-3; 0 1], Approx())
     @test !isdiag([1.0 1e-17; 0 1], Equal())
-    @test isreal([1, 1e-17im], EachApprox())
+    @test isreal([1, 1e-17im], Approx())
     @test !isreal([1, 1e-17im], Equal())
     # Offset arrays are rejected, as for the other approx types
     O = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
@@ -431,8 +434,8 @@ end
     @test isprobdist(Dict(:a => 0.5, :b => 0.5, :c => -1e-17), a)
     @test isprobdist([0.5 + 1e-17im, 0.5], a)
     @test !isprobdist([0.5, 0.5, -1e-17], Equal())
-    @test isprobdist([0.5, 0.5, -1e-17], EachApprox())   # relative to the largest value (v3)
-    @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], EachApprox())
+    @test isprobdist([0.5, 0.5, -1e-17], Approx())   # relative to the largest value (v3)
+    @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], Approx())
     # Not small relative to the norm
     @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], a)
     @test !isprobdist([1.5, -0.5], a)
@@ -445,13 +448,12 @@ end
     @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]), a)
 end
 
-@testset "EachApprox: one tolerance, relative to the largest element (v3)" begin
+@testset "Predicates agree on computed orthogonal matrices and projectors" begin
     Q = Matrix(LinearAlgebra.qr([1.0 2 0; 0 1 3; 2 0 1]).Q)
     v = LinearAlgebra.normalize([1.0, 2, 3])
     H = I - 2 * v * v'     # Householder reflection: orthogonal, symmetric, involution
     P = v * v'             # projector
-    a = EachApprox()
-    # These used to disagree: rounding errors such as 5e-16 were compared with exact zeros
+    a = Approx()
     @test isunitary(Q, a)
     @test isone(Q' * Q, a)
     @test isinvolution(H, a)
@@ -460,7 +462,6 @@ end
     @test isidempotent(P, a)
     @test ishermitian(H, a)
     @test isdiag(Q' * Q, a)
-    @test iszero(Q' * Q - I, Approx(atol = 1e-14)) == iszero(Q' * Q - I, EachApprox(atol = 1e-14))
     # Real differences are still detected
     @test !isunitary(Q + [0 0 0; 0 0 1e-3; 0 0 0], a)
     @test !isinvolution(H + [0 1e-3 0; 0 0 0; 0 0 0], a)
@@ -470,21 +471,11 @@ end
     @test isunitary([1.0 0; 0 1], Equal())
     @test !isone(Q' * Q, Equal())
 
-    # Same as isapprox with the max-norm
-    maxnorm(x) = isempty(x) ? 0.0 : maximum(abs, x)
-    for (x, y) in (([1.0, 2.0], [1.0, 2.0 + 1e-9]), ([1.0, 5e-16], [1.0, 0.0]), ([1e6, 1.0], [1e6, 1.1]),
-                   ([1e9, 1.0], [1e9, 1.1]), ([1.0, 1e-3], [1.0, 0.0]), (zeros(3), zeros(3)),
-                   ([1.0 2; 3 4], [1.0 2; 3 4 + 1e-12]))
-        for kw in (NamedTuple(), (atol = 1e-6,), (rtol = 1e-3,), (atol = 1e-20, rtol = 0))
-            @test isapprox(x, y, EachApprox(; kw...)) == isapprox(x, y; norm = maxnorm, kw...)
-        end
-    end
     # Non-finite elements
     @test isapprox([Inf, 1.0], [Inf, 1.0], a)
     @test !isapprox([Inf, 1.0], [1.0, 1.0], a)
     @test !isapprox([NaN, 1.0], [NaN, 1.0], a)
-    @test isapprox([NaN, 1.0], [NaN, 1.0], EachApprox(nans = true))
-    # Arrays of arrays: element-wise, each pair with its own tolerance
+    @test isapprox([NaN, 1.0], [NaN, 1.0], Approx(nans = true))
     @test isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.0 + 1e-12], [3.0]], a)
     @test !isapprox([[1.0, 2.0], [3.0]], [[1.0, 2.1], [3.0]], a)
 
