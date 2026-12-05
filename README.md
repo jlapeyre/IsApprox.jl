@@ -38,6 +38,12 @@ Some predicates give different results than in v2:
   the eigenvalue itself, which demands an exact zero, so `ispossemidef` was `false` for ordinary
   singular positive semidefinite matrices, such as `v * v'`.
 
+* `EachApprox` compares every pair of elements with the same tolerance, `max(atol, rtol * S)`,
+  where `S` is the largest absolute value of the elements. In v2 each pair had its own
+  tolerance, `rtol * max(abs(x), abs(y))`, which demands an exact zero where one element is
+  zero. So, for example, `isone(Q' * Q, EachApprox())` was `false` for an orthogonal `Q`, while
+  `isunitary(Q, EachApprox())` was `true`. `UpToPhase` compares elements the same way.
+
 * With `Approx`, `istriu`, `istril`, `isbanded`, `isdiag`, `isreal` (of arrays) and
   `isprobdist` compare in norm, as `ishermitian`, `isone` and `iszero` do. For example,
   `isdiag(A, Approx())` is `isapprox(A, Diagonal(A), Approx())`. In v2 they compared each
@@ -104,10 +110,12 @@ Four subtypes of `AbstractApprox` are included:
 * `Equal()`: exact equality.
 * `Approx(; kws...)`: closeness as defined by `isapprox(x, y; kws...)`. For arrays, this
   compares in norm.
-* `EachApprox(; kws...)`: element-wise closeness; each pair of elements must satisfy
-  `isapprox(x, y; kws...)`.
+* `EachApprox(; kws...)`: element-wise closeness. Each pair of elements must agree within
+  `max(atol, rtol * S)`, where `S` is the largest absolute value of the elements; that is,
+  `isapprox` with the max-norm. Comparison stops at the first pair that fails.
 * `UpToPhase(; kws...)`: closeness up to a single global phase, a number whose absolute value
-  is one. `P(A, UpToPhase())` is true if `P` holds for `e^{iθ} A` for some θ.
+  is one. `P(A, UpToPhase())` is true if `P` holds for `e^{iθ} A` for some θ. Elements are
+  compared as for `EachApprox`.
 
 `IsApprox` implements the interface at least partially for each of: `isone`, `iszero`,
 `ishermitian`, `issymmetric`, `isreal`, `isinteger`, `istriu`, `istril`, `isbanded`, `isdiag`,
@@ -126,9 +134,10 @@ Consider `ishermitian`.
   ishermitian(A, Approx(; kws...)) == isapprox(A, adjoint(A); kws...)
   ```
 
-* `ishermitian(A, EachApprox(; kws...))` tests each element. If `A` is not close to Hermitian,
-  this test can be much faster than `Approx`, because it may return after testing only a few
-  elements.
+* `ishermitian(A, EachApprox(; kws...))` tests each pair of elements. If `A` is not close to
+  Hermitian, this test can be faster than `Approx`, because it may return after testing only a
+  few pairs, and it allocates no temporary array. (It does read every element once, to find the
+  scale for the tolerance.)
 
 ## API
 
