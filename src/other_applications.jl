@@ -18,8 +18,11 @@ function ispossemidef(x::Real, approx_test::AbstractApprox)
 end
 
 ## Used for both pos def and pos semidef
+## `isreal` compares the imaginary part relative to `abs(z)` (and to `atol`, if given).
+## `iszero(imag(z), approx_test)` would require an exactly zero imaginary part unless
+## `atol` is given, so rounding errors, e.g. 0.25 + 1e-17im, would fail.
 function _isposdef(z::Complex, approx_test::AbstractApprox, posdeffunc)
-    return posdeffunc(real(z), approx_test) && iszero(imag(z), approx_test)
+    return posdeffunc(real(z), approx_test) && isreal(z, approx_test)
 end
 
 function ispossemidef(z::Complex, approx_test::AbstractApprox)

@@ -242,3 +242,12 @@ end
     @test isidempotent(1 + 1e-12, EachApprox())
     @test isinvolution(1im, UpToPhase())   # -1 is one up to a phase
 end
+
+@testset "ispossemidef of complex scalars: imaginary part relative to modulus" begin
+    @test ispossemidef(0.25 + 1e-17im, Approx())
+    @test isposdef(0.25 + 1e-17im, EachApprox())
+    @test !ispossemidef(0.25 + 1e-3im, Approx())
+    @test !ispossemidef(0.25 + 1e-17im, Equal())
+    @test ispossemidef(1 + 1e-12im, Approx(atol = 1e-10))
+    @test !ispossemidef(1 + 1e-3im, Approx(atol = 1e-10))
+end
