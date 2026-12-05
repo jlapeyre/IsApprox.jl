@@ -12,7 +12,7 @@ It is also fun and hip.
 
 ### Note: behavior changes in v3
 
-Two predicates give different results than in v2:
+Some predicates give different results than in v2:
 
 * `istriu(A, k, approx)` and `isbanded(A, kl, ku, approx)` now use the same sign convention
   for `k` and `kl` as `LinearAlgebra.istriu` and `LinearAlgebra.isbanded`. In v2 the sign in
@@ -23,6 +23,11 @@ Two predicates give different results than in v2:
   matrix) to be positive and not approximately zero. In v2 it was the same as `ispossemidef`, so,
   for example, `isposdef(zeros(2, 2), EachApprox())` was `true`. `ispossemidef` is unchanged.
   The reasoning is given in comments in `src/other_applications.jl`.
+
+* With `UpToPhase()`, predicates use one global phase: `P(A, UpToPhase())` is true if `P` holds for
+  `e^{iθ} A` for some θ. In v2, matrix predicates compared element by element, each pair with its
+  own phase, so for example `ishermitian([1 1im; 1 1], UpToPhase())` was `true`. See
+  `src/uptophase.jl`.
 
 ### Note: API change for v2
 

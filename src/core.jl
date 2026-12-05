@@ -85,11 +85,12 @@ function Base.isapprox(A::AbstractArray, B::AbstractArray, approx::EachApprox)
 end
 
 """
-    UpToPhase <: AbstractApprox
+    UpToPhase(; kws...) <: AbstractApprox
 
-Demands that each pair of elements are approximately equal up to a phase,
-that is a number whose absolute value is one.
-`kw` are keyword pairs that are forwarded to `isapprox`.
+Approximate equality up to a single global phase, that is, a number whose absolute value is one.
+`isapprox(A, B, UpToPhase())` is true if `A ≈ e^{iθ} B` for some θ, the same θ for every element.
+For a predicate `P`, such as `ishermitian` or `isone`, `P(A, UpToPhase())` is true if
+`P(e^{iθ} A)` holds for some θ. Elements are compared with `isapprox(x, y; kws...)`.
 """
 struct UpToPhase{T} <: AbstractApprox
     kw::T
