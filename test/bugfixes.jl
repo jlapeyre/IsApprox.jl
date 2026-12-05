@@ -1,5 +1,6 @@
 # Regression tests for bugs fixed after v2.0.2
 using SparseArrays: sparse
+using LinearAlgebra: I
 
 @testset "EachApprox, UpToPhase respect array shape" begin
     A = [1 2; 3 4]
@@ -356,4 +357,84 @@ end
     # The other relation, X * Y ≈ ω Y * X, is available through isapprox
     @test isapprox(X * Z, Z * X, U)
     @test commutes(2, 3, U)
+end
+
+@testset "isposdef, ispossemidef: eigenvalue tolerance relative to the largest eigenvalue" begin
+    v = [1.0, 2, 3]
+    L = [2.0 -1 -1; -1 2 -1; -1 -1 2]       # graph Laplacian, eigenvalues 0, 3, 3
+    Q = Matrix(LinearAlgebra.qr([1.0 2 0 1; 0 1 3 1; 2 0 1 0; 1 1 1 3]).Q)
+    D = Q * LinearAlgebra.Diagonal([3.0, 2, 1, 0]) * Q'
+    D = (D + D') / 2
+    for M in (v * v', L, D, [1.0 1; 1 1]), a in (Approx(), EachApprox(), UpToPhase())
+        # Computed zero eigenvalues are about -1e-16; they used to fail
+        @test ispossemidef(M, a)
+        @test !isposdef(M, a)
+    end
+    for a in (Approx(), EachApprox())
+        @test isposdef(L + 1e-3 * I, a)
+        @test !isposdef(L + 1e-12 * I, a)         # smallest eigenvalue tiny relative to 3
+        @test ispossemidef(L - 1e-12 * I, a)      # slightly negative, within tolerance
+        @test !ispossemidef(L - 1e-3 * I, a)
+        @test isposdef(1e-20 * [2.0 1; 1 2], a)   # scale invariant
+        @test ispossemidef(zeros(3, 3), a)
+        @test !isposdef(zeros(3, 3), a)
+    end
+    # atol and rtol are respected
+    @test !isposdef(L + 1e-5 * I, Approx(atol = 1e-3))
+    @test isposdef(L + 1e-5 * I, Approx(rtol = 1e-8))
+    @test ispossemidef(L - 1e-5 * I, Approx(atol = 1e-3))
+    @test !ispossemidef(L - 1e-5 * I, Approx(rtol = 1e-8))
+end
+
+@testset "Approx is norm-based for istriu, istril, isbanded, isdiag, isreal" begin
+    a = Approx()
+    # Tiny entries relative to the norm; these used to require exact zeros with Approx()
+    @test isdiag([1.0 1e-17; 0 1], a)
+    @test IsApprox.istriu([1.0 0; 1e-17 1], 0, a)
+    @test IsApprox.istril([1.0 1e-17; 0 1], 0, a)
+    @test IsApprox.isbanded([1.0 2 1e-17; 3 4 5; 0 6 7], -1, 1, a)
+    @test isreal([1, 1e-17im], a)
+    @test isdiag(Hermitian(ComplexF64[1 1e-17im; -1e-17im 2]), a)
+    @test isdiag(sparse([1.0 1e-17; 0 1]), a)
+    # Not small relative to the norm
+    @test !isdiag([1.0 1e-3; 0 1], a)
+    @test !IsApprox.istriu([1.0 0; 1e-3 1], 0, a)
+    @test !IsApprox.isbanded([1.0 2 1e-3; 3 4 5; 0 6 7], -1, 1, a)
+    @test !isreal([1, 1e-3im], a)
+    @test !isdiag(Hermitian(ComplexF64[1 1e-3im; -1e-3im 2]), a)
+    # Consistent with ishermitian and isone, which were already norm-based
+    A = [1.0 1e-17; 0 1]
+    @test isdiag(A, a) == isone(A, a) == ishermitian(A, a) == true
+    # atol
+    @test isdiag([1.0 1e-7; 0 1], Approx(atol = 1e-6))
+    @test !isdiag([1.0 1e-5; 0 1], Approx(atol = 1e-6))
+    # Element-wise approx types are unchanged: zero must be within atol
+    @test !isdiag([1.0 1e-17; 0 1], EachApprox())
+    @test isdiag([1.0 1e-17; 0 1], EachApprox(atol = 1e-12))
+    @test !isreal([1, 1e-17im], EachApprox())
+    # Offset arrays are rejected, as for the other approx types
+    O = OffsetArray([1.0 0; 0 1], 0:1, 0:1)
+    @test_throws ArgumentError IsApprox.istriu(O, 0, a)
+    @test_throws ArgumentError isdiag(O, a)
+end
+
+@testset "isprobdist with Approx compares in norm" begin
+    a = Approx()
+    # Rounding errors: tiny negative entries used to fail
+    @test isprobdist([0.5, 0.5, -1e-17], a)
+    @test isprobdist(Any[0.5, 0.5, -1e-17], a)
+    @test isprobdist(Dict(:a => 0.5, :b => 0.5, :c => -1e-17), a)
+    @test isprobdist([0.5 + 1e-17im, 0.5], a)
+    @test !isprobdist([0.5, 0.5, -1e-17], Equal())
+    @test !isprobdist([0.5, 0.5, -1e-17], EachApprox())
+    # Not small relative to the norm
+    @test !isprobdist([0.5, 0.5 + 1e-3, -1e-3], a)
+    @test !isprobdist([1.5, -0.5], a)
+    @test !isprobdist([0.5 + 1e-3im, 0.5], a)
+    @test !isprobdist(Float64[], a)
+    # atol
+    @test isprobdist([0.5, 0.5 + 1e-7, -1e-7], Approx(atol = 1e-6))
+    @test !isprobdist([0.5, 0.5 + 1e-5, -1e-5], Approx(atol = 1e-6))
+    @test isprobdist([0.25, 0.75], a)
+    @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]), a)
 end

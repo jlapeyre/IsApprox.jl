@@ -68,13 +68,46 @@ function _isposdef(m::AbstractMatrix, approx_test::AbstractApprox, posdeffunc)
     # (unless a package such as GenericLinearAlgebra provides one).
     dense = m isa StridedMatrix ? m : Matrix(m)
     evs = LinearAlgebra.eigvals(LinearAlgebra.Hermitian(dense))
-    return all(x -> posdeffunc(x, approx_test), evs)
+    eig_approx = _eigval_approx(approx_test, evs)
+    return all(x -> posdeffunc(x, eig_approx), evs)
 end
+
+## How eigenvalues are compared with zero
+##
+## An eigenvalue is not an element of the matrix, and comparing it with zero using a tolerance
+## relative to itself (the default, `rtol` only) would demand that it be exactly zero. But a
+## computed eigenvalue that is zero in exact arithmetic is typically of order `eps() * opnorm(m)`,
+## e.g. -1e-16, so `ispossemidef` would fail for ordinary singular positive semidefinite
+## matrices. Instead, an eigenvalue `λ` is approximately zero if
+## `abs(λ) <= max(atol, rtol * maximum(abs, evs))`, that is, relative to the largest
+## eigenvalue, which is the operator norm of the Hermitian matrix. `atol` and `rtol` are those of
+## `approx_test`, with the defaults of `isapprox`. This applies to `Approx` and `EachApprox`.
+## `Equal` compares the computed eigenvalues with zero exactly.
+_eigval_approx(approx_test::AbstractApprox, evs) = approx_test
+function _eigval_approx(approx_test::Union{Approx, EachApprox}, evs)
+    T = float(real(eltype(evs)))
+    scale = isempty(evs) ? zero(T) : maximum(abs, evs)
+    return Approx(atol = _abstol(approx_test, scale, T), rtol = 0)
+end
+
+# The absolute tolerance `max(atol, rtol * scale)` that `isapprox(x, y; atol, rtol)` uses
+# when `scale` is `max(norm(x), norm(y))`, with the defaults of `isapprox`.
+function _abstol(approx_test::Union{Approx, EachApprox}, scale, ::Type{T}) where {T}
+    atol = get(approx_test.kw, :atol, 0)
+    rtol = get(approx_test.kw, :rtol, iszero(atol) ? sqrt(eps(T)) : zero(T))
+    return max(atol, rtol * scale)
+end
+
+# Values of a collection, as a vector with a concrete element type if possible
+_values_vector(itr) = [x for x in itr]
+_values_vector(d::AbstractDict) = [x for x in values(d)]
 
 """
     ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
 
-Return `true` if `m` is positive semidefinite.
+Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive or
+approximately zero. With `Approx` and `EachApprox`, "approximately zero" is relative to the
+largest eigenvalue: `abs(λ) <= max(atol, rtol * maximum(abs, eigenvalues))`.
 """
 function ispossemidef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, ispossemidef)
@@ -86,6 +119,8 @@ end
 Return `true` if `m` is (approximately) Hermitian and each of its eigenvalues is positive and
 not approximately zero. So with a tolerance, a matrix with an eigenvalue within tolerance of
 zero, such as the zero matrix, is not positive definite; it is positive semidefinite.
+With `Approx` and `EachApprox`, "approximately zero" is relative to the largest eigenvalue, as
+for `ispossemidef`.
 """
 function isposdef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, isposdef)
@@ -275,10 +310,25 @@ _all_possemidef(d::AbstractDict, approx_test) = _all_possemidef(values(d), appro
     isprobdist(itr, approx_test=Equal())
 
 Return `true` if the items in `itr` form a probability distribution, that is
-sum to one and are non-negative.
+sum to one and are non-negative. With `Approx`, the comparison is in norm: the negative part of
+the items must be small relative to their norm.
 If `itr` is a dictionary, `values(itr)` is tested.
 """
 isprobdist(itr, approx_test = Equal()) = isnormalized(itr, approx_test) && _all_possemidef(itr, approx_test)
+
+## With `Approx`, compare in norm: the values must be close to real, sum to approximately one,
+## and their negative part must be small relative to the norm of the values. Testing each
+## value with `ispossemidef(x, Approx())` would demand that a small negative value, such as a
+## rounding error of -1e-17, be exactly zero.
+function isprobdist(itr, approx_test::Approx)
+    vals = _values_vector(itr)
+    isempty(vals) && return false
+    isnormalized(vals, approx_test) && isreal(vals, approx_test) || return false
+    rvals = real.(vals)
+    T = float(eltype(rvals))
+    negpart = LinearAlgebra.norm(min.(rvals, zero(eltype(rvals))))
+    return negpart <= _abstol(approx_test, LinearAlgebra.norm(rvals), T)
+end
 
 # Some of the following from QuantumInfo.jl
 # might be implemented here:

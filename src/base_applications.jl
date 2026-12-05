@@ -175,7 +175,8 @@ issymmetric(x::Number, approx_test::AbstractApprox) = isapprox(x, x, approx_test
 Return true if x is real under approx.
 - Real numbers: always true.
 - Complex numbers: compares real(z) to z under approx (equivalently tests small imaginary part).
-- Arrays: true if all entries are real under approx.
+- Arrays: with `Approx`, compares `real.(x)` to `x` in norm; otherwise true if all entries
+  are real under approx.
 - Hermitian/Symmetric wrappers: true if stored data are (approximately) real.
 """
 isreal(x::Real, approx_test::AbstractApprox) = true
@@ -188,7 +189,14 @@ isreal(x::AbstractArray{<:Real}, approx_test::AbstractApprox) = true
 isreal(approx_test::AbstractApprox) = x -> isreal(x, approx_test)
 isreal(x::AbstractArray, approx_test::AbstractApprox) = all(isreal(approx_test), x)
 
+# `Approx` compares in norm, as `isapprox` does for arrays: `x` is close to a real array.
+# Arrays of arrays fall back to the element-wise method above.
+isreal(x::AbstractArray{<:Real}, ::Approx) = true
+isreal(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(real.(x), x, approx_test)
+
 isreal(A::HermOrSym{<:Real}, approx_test::AbstractApprox) = true
+isreal(A::HermOrSym{<:Real}, ::Approx) = true
+isreal(A::HermOrSym, approx_test::Approx) = isapprox(real.(A), A, approx_test)
 function isreal(A::HermOrSym, approx_test::AbstractApprox)
     n = size(A, 1)
     data = A.data
@@ -267,7 +275,8 @@ _require_one_based_indexing(A...) = !Base.has_offset_axes(A...) || throw(Argumen
 
 Return true if A is upper triangular starting from the `k`th superdiagonal under approx,
 with the same convention as `LinearAlgebra.istriu(A, k)`.
-Elements with `j - i < k` must be (approximately) zero.
+Elements with `j - i < k` must be (approximately) zero. With `Approx`, the comparison is in
+norm: `isapprox(A, triu(A, k); kws...)`.
 Negative `k` allows `-k` subdiagonals; positive `k` also requires the main diagonal and
 `k - 1` superdiagonals to vanish.
 Offset arrays are not supported.
@@ -286,13 +295,20 @@ function istriu(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
 end
 istriu(::Number, ::AbstractApprox) = true
 
+## With `Approx`, the triangular and banded predicates compare in norm, as `isapprox` does for
+## arrays: `A` is close to the triangular (or banded) part of `A`. The other approx types test
+## each element that must vanish with `iszero`.
+istriu(A::AbstractMatrix, k::Integer, approx::Approx) =
+    _require_one_based_indexing(A) && isapprox(A, LinearAlgebra.triu(A, k), approx)
+
 
 """
     istril(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
 
 Return true if A is lower triangular starting from the `k`th superdiagonal under approx,
 with the same convention as `LinearAlgebra.istril(A, k)`.
-Elements with `j - i > k` must be (approximately) zero.
+Elements with `j - i > k` must be (approximately) zero. With `Approx`, the comparison is in
+norm: `isapprox(A, tril(A, k); kws...)`.
 Positive `k` allows `k` superdiagonals; negative `k` also requires the main diagonal and
 `-k - 1` subdiagonals to vanish.
 Offset arrays are not supported.
@@ -308,6 +324,8 @@ function istril(A::AbstractMatrix, k::Integer, approx::AbstractApprox)
     return true
 end
 istril(::Number, ::AbstractApprox) = true
+istril(A::AbstractMatrix, k::Integer, approx::Approx) =
+    _require_one_based_indexing(A) && isapprox(A, LinearAlgebra.tril(A, k), approx)
 
 """
     isbanded(A::AbstractMatrix, kl::Integer, ku::Integer, approx::AbstractApprox)
@@ -319,6 +337,9 @@ tests for a tridiagonal matrix.
 """
 isbanded(A::AbstractMatrix, kl::Integer, ku::Integer, approx::AbstractApprox) =
     istriu(A, kl, approx) && istril(A, ku, approx)
+isbanded(A::AbstractMatrix, kl::Integer, ku::Integer, approx::Approx) =
+    _require_one_based_indexing(A) &&
+    isapprox(A, LinearAlgebra.tril(LinearAlgebra.triu(A, kl), ku), approx)
 
 """
     isdiag(A::AbstractMatrix, approx::AbstractApprox)
@@ -328,6 +349,7 @@ Supports Hermitian and Symmetric wrappers by delegating to triangular views.
 """
 isdiag(A::AbstractMatrix, approx::AbstractApprox) = isbanded(A, 0, 0, approx)
 isdiag(x::Number, approx::AbstractApprox) = true
+isdiag(A::HermOrSym, approx::Approx) = isapprox(A, LinearAlgebra.Diagonal(A), approx)
 isdiag(A::HermOrSym, approx::AbstractApprox) =
     isdiag(
     A.uplo == 'U' ? LinearAlgebra.UpperTriangular(A.data) :
