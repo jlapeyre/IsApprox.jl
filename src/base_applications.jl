@@ -46,7 +46,9 @@ iszero(x::AbstractArray{<:Number}, approx_test::Approx) = isapprox(x, zero(x), a
 isone(x::BigInt, ::Equal) = Base.isone(x)
 iszero(x::BigInt, ::Equal) = Base.iszero(x)
 
-isone(A::AbstractMatrix, approx_test::AbstractApprox) = _issquare(A) && isapprox(A, one(A), approx_test)
+# Check indices here rather than rely on `one(A)`, whose error differs between Julia versions
+isone(A::AbstractMatrix, approx_test::AbstractApprox) =
+    _require_one_based_indexing(A) && _issquare(A) && isapprox(A, one(A), approx_test)
 isone(A::StridedMatrix, approx_test::Approx) = _issquare(A) && isapprox(A, one(A), approx_test)
 
 # dense.jl

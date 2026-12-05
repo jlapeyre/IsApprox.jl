@@ -93,7 +93,8 @@ end
 #isposdef(A::AbstractMatrix) = isposdef(A, Equal())
 # copied from dense.jl
 isposdef(A::AbstractMatrix, ::Equal) =
-    ishermitian(A, Equal()) && LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
+    _require_one_based_indexing(A) && ishermitian(A, Equal()) &&
+    LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
 
 ## Offset arrays: functions that multiply matrices (`m' * m`, `m * m`, `X * Y`) reject arrays
 ## with indices other than 1, as `LinearAlgebra.isone` and `isposdef` do. On Julia 1.12,
