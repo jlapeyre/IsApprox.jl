@@ -131,10 +131,7 @@ function isposdef(m::AbstractMatrix, approx_test::AbstractApprox)
     return _isposdef(m, approx_test, isposdef)
 end
 
-# TODO: I think I no longer need this, after changing arg order,
-# and importing all predicate functions
-#isposdef(A::AbstractMatrix) = isposdef(A, Equal())
-# copied from dense.jl
+# Copied from LinearAlgebra (dense.jl)
 isposdef(A::AbstractMatrix, ::Equal) =
     _require_one_based_indexing(A) && ishermitian(A, Equal()) &&
     LinearAlgebra.isposdef(LinearAlgebra.cholesky(LinearAlgebra.Hermitian(A); check = false))
@@ -145,18 +142,10 @@ isposdef(A::AbstractMatrix, ::Equal) =
 ## DimensionMismatch). Functions that only index elements, like `isunitary` with `Equal`,
 ## work with offset arrays.
 
-## Compared two methods:
-## a) Allocate, ie m' * m. b) iterate over columns
-## Found:
-## 1. iterating order, ie rows vs cols is correct
-## 2. Avoiding allocation improves efficiency even for 2x2 matrices, but...
-## 3. Doing the allocation, eg m' * m can be slightly faster. Eg for 100x100 dense identity matrix.
-## 4. For rand(100, 100), iterating over columns is 1000 times faster. Fails on first column.
-## `approx_test` is `Equal`.
-
-
 ## Compare the entries of `m' * m`, the dot products of the columns of `m`, with those of the
-## identity, one at a time, without computing `m' * m`.
+## identity, one at a time, without computing `m' * m`. Used with `Equal`. For a matrix that is
+## not unitary this usually returns after the first column, for example 1000 times as fast as
+## computing `m' * m` for `rand(100, 100)`; for a unitary matrix it is about as fast.
 @views function _isunitary(m::AbstractMatrix, approx_test::AbstractApprox)
     _one = one(eltype(m))
     _zero = zero(eltype(m))
@@ -178,8 +167,7 @@ Return true if |x| ≈ 1 under approx.
 """
 isunitary(x) = isunitary(x, Equal())
 
-## Use vector norm.
-## Slower, but more generally useful.
+## With `Approx`, compare `m' * m` with `I` in norm.
 function isunitary(m::AbstractMatrix, approx_test::Approx)
     _require_one_based_indexing(m)
     axes(m, 1) == axes(m, 2) || return false
@@ -333,8 +321,3 @@ function isprobdist(itr, approx_test::Approx)
     negpart = LinearAlgebra.norm(min.(rvals, zero(eltype(rvals))))
     return negpart <= _abstol(approx_test, LinearAlgebra.norm(rvals), T)
 end
-
-# Predicates that might be added, from QuantumInfo.jl: ischannel and iscp (for a Choi matrix,
-# which needs a convention for the order of subsystems), and isliouvillian. Done: istp and
-# isunital (for Kraus operators, in more_predicates.jl), commutes, isnormalized, isinvolution,
-# isidempotent, isnormal.

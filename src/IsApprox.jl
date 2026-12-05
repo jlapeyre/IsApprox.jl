@@ -9,7 +9,7 @@ export isdensitymatrix, ispure, istp, isunital
 # From LinearAlgebra
 export ishermitian, issymmetric, istriu, istril, isbanded, isdiag
 
-# This is from DictTools.jl which is not yet registered
+# From DictTools.jl
 """
     _AbstractDict{T, V}
 
