@@ -19,7 +19,7 @@ include("core.jl")
 include("base_applications.jl")
 include("other_applications.jl")
 
-# using PrecompileTools: @setup_workload, @compile_workload
-# include("precompile.jl")
+using PrecompileTools: @setup_workload, @compile_workload
+include("precompile.jl")
 
 end # module
