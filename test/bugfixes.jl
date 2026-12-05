@@ -149,3 +149,21 @@ end
     @test isinteger(-3.0, Equal())
     @test !isinteger(1 - 1e-5, Approx())
 end
+
+@testset "isnormalized, isprobdist with abstract element types" begin
+    @test isnormalized(Any[0.5, 0.5])
+    @test !isnormalized(Any[0.5, 0.6])
+    @test isnormalized(Real[1 // 2, 0.5])
+    @test isnormalized((1, 0.0))
+    @test isnormalized(Dict{Int, Any}(1 => 0.5, 2 => 0.5))
+    @test isnormalized(Dict{Int, Real}(1 => 1 // 4, 2 => 0.75))
+    @test isprobdist(Any[0.5, 0.5])
+    @test !isprobdist(Any[1.5, -0.5])
+    @test isnormalized(x / 10 for x in 1:4)
+    @test isnormalized(Any[0.5, 0.5 + 1e-12], Approx())
+    @test !isnormalized(Float64[])
+    @test isprobdist([1 + 1e-10, -1e-10], Approx(atol = 1e-8))
+    @test !isprobdist([1 + 1e-10, -1e-10], Equal())
+    @test isprobdist(Dictionary([:a, :b], [0.25, 0.75]))
+    @test !isprobdist(Dictionary([:a, :b], [1.25, -0.25]))
+end

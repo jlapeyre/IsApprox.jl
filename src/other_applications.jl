@@ -227,12 +227,10 @@ anticommutes(X, Y) = anticommutes(X, Y, Equal())
 Return `true` if `itr` is normalized, that is, if the items sum to one.
 If `itr` is a dictionary, the items are the values.
 """
-isnormalized(itr, approx_test::AbstractApprox) = isnormalized(Base.IteratorEltype(itr), itr, approx_test)
-isnormalized(::Base.EltypeUnknown, itr, approx_test::AbstractApprox) = isapprox(sum(itr), 1, approx_test)
-isnormalized(::Base.HasEltype, itr, approx_test::AbstractApprox) = isapprox(sum(itr), one(eltype(itr)), approx_test)
-isnormalized(d::_AbstractDict{<:Any, V}, approx_test::AbstractApprox) where {V} = isapprox(sum(values(d)), one(V), approx_test)
-# isnormalized(x::Base.HasEltype, approx_test::AbstractApprox) = throw(MethodError(isnormalized, (x, approx_test)))
-# isnormalized(x::Base.EltypeUnknown, approx_test::AbstractApprox) = throw(MethodError(isnormalized, (x, approx_test)))
+isnormalized(itr, approx_test::AbstractApprox) = _isone_sum(sum(itr), approx_test)
+isnormalized(d::_AbstractDict, approx_test::AbstractApprox) = _isone_sum(sum(values(d)), approx_test)
+# Use `one` of the sum rather than of the element type, which may be abstract (e.g. `Any`)
+_isone_sum(s, approx_test) = isapprox(s, one(s), approx_test)
 isnormalized(x) = isnormalized(x, Equal())
 
 # A Vector has no algebraic interpretation wrt isposdef, ispossemidef. So we don't define
